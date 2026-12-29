@@ -42,6 +42,14 @@
 - 一个 PR 只做一件事，标题用 [Conventional Commits](https://www.conventionalcommits.org/)，如 `fix: read Codex conversations of 1.2`。
 - 会联网、运行命令，或扩大读取范围的改动，请在说明里写清楚。Later 能读到用户的全部对话，这些地方会看得特别仔细。
 
+## 发布
+
+1. 改 `app/Cargo.toml` 里的版本号（只加最后一位），运行一次 `./build.sh` 让 `Cargo.lock` 跟上。
+2. 在 `CHANGELOG.md` 最上面加一节 `## 版本号`，最多 5 行，只写用户现在能做什么、什么变好了。
+3. 合并进 `main`。三种系统的检查通过后，GitHub 等维护者批准，再签名、送 Apple 检查，连同 tag 一起发布。
+
+发布后的安装包和 tag 不能再改，有问题就发下一个版本。想确认安装包出自这个仓库：`gh attestation verify <安装包> --repo IM594/later`。
+
 ## 安全问题
 
 请用仓库 Security 页面里的 “Report a vulnerability” 私下告诉我，不要开公开的 issue。

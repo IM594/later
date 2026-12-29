@@ -4,7 +4,8 @@ on:
   pull_request:
   workflow_dispatch:
 permissions: { contents: read }
-concurrency: { group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: true }
+# A newer push replaces the check of a pull request. On main every commit keeps its own, as it may be waiting to be released.
+concurrency: { group: "${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}", cancel-in-progress: true }
 jobs:
   check:
     # Machines are free for a public repository and paid by the minute for a private one.
@@ -42,3 +43,55 @@ jobs:
           path: |
             picture/
             ${{ matrix.packages }}
+
+  # A version that has no tag yet is one that wants to be released.
+  version:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    outputs: { new: "${{ steps.look.outputs.new }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - id: look
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          version="$(./notes.sh version)"
+          if [ -n "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$version" --jq ".[] | select(.ref == \"refs/tags/v$version\") | .ref")" ]; then exit; fi
+          ./notes.sh "$version"
+          echo "new=$version" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: [check, version]
+    if: ${{ needs.version.outputs.new }}
+    name: release ${{ needs.version.outputs.new }}
+    # Waits for the owner's approval; the signing keys can be read here only, and only after that.
+    environment: release
+    runs-on: macos-26
+    timeout-minutes: 90
+    permissions: { contents: write, actions: read, id-token: write, attestations: write }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Sign and notarize
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CERTIFICATE: ${{ secrets.CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.CERTIFICATE_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_SETTINGS: ${{ secrets.NOTARY_SETTINGS }}
+        run: |
+          umask 077
+          export LATER_SIGNING="$RUNNER_TEMP/signing"; mkdir "$LATER_SIGNING"; trap 'rm -rf "$LATER_SIGNING"' EXIT
+          base64 -d <<< "$CERTIFICATE" > "$LATER_SIGNING/developer-id.p12"
+          printf %s "$CERTIFICATE_PASSWORD" > "$LATER_SIGNING/password"
+          printf '%s\n' "$NOTARY_KEY" > "$LATER_SIGNING/notary.p8"
+          printf '%s\n' "$NOTARY_SETTINGS" > "$LATER_SIGNING/settings"
+          ./release.sh
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with: { subject-path: build/Later* }
+      - name: Publish
+        env: { GH_TOKEN: "${{ github.token }}", VERSION: "${{ needs.version.outputs.new }}" }
+        run: |
+          ls build/Later*"$VERSION"*.dmg build/Later*"$VERSION"*.deb build/Later*"$VERSION"*.rpm build/Later*"$VERSION"*.exe
+          ./notes.sh "$VERSION" > "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" build/Later* --target "$GITHUB_SHA" --title "Later $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
