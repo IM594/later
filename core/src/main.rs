@@ -302,7 +302,7 @@ fn choose_folder(later: &Later, key: &str, folder: &str) -> Result<()> {
         later.agents.forget_roots();
         later.agents.is_kept_in(agent, candidate)
     };
-    let found = [folder.as_str(), folder_of(&folder), folder_of(folder_of(&folder))].into_iter().filter(|candidate| !candidate.is_empty()).find(holds);
+    let found = [folder.as_str(), folder_of(&folder), folder_of(folder_of(&folder))].into_iter().filter(|candidate| candidate.contains('/')).find(holds);
     let found = found.ok_or_else(|| format!("later: no {} conversations in {folder}", agent.about().name))?;
     let mut folders = later.config.0["folders"].as_object().cloned().unwrap_or_default();
     folders.insert(key.to_string(), [found.to_string()].into_iter().chain(before.into_iter().filter(|other| other != found)).collect());
