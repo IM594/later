@@ -2,16 +2,18 @@
 
 [English](README.en.md)
 
-同时运行多个 AI Agent 时，人的注意力难以兼顾每一段对话。Agent 完成工作后，往往还有事项等待你确认或决定；未能及时处理，就会延误进度或错过期限。
+同时运行多个 AI Agent 时，人的注意力难以兼顾每一段对话。Agent 完成工作后，往往留下需要你决定、亲自处理或到期再办的事项；一旦遗漏，就会延误进度或错过期限。
 
-Later 从对话中识别这些事项，逐件呈现，并生成 prompt，供任意 Agent 继续执行。支持 Claude Code、Codex、Cursor 等 20 余种 Agent，适用于 macOS、Windows 和 Linux。
+Later 从对话中识别这些事项，在合适的时间逐件提醒。需要 Agent 继续执行的，还会生成可直接使用的 prompt。
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/overview-dark.png"><img src="docs/overview.png" width="100%" alt="五个 Agent 的对话中有三个正在等待用户，Later 将这些事项逐件呈现"></picture></p>
+支持 Claude Code、Codex、Cursor 等 20 余种 Agent，适用于 macOS、Windows 和 Linux。
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/overview-dark.png"><img src="docs/overview.png" width="100%" alt="五个 Agent 的对话中有三个留下了需要用户处理的事项，Later 逐件提醒"></picture></p>
 
 ## 功能
 
-- **自动识别**：分析 Agent 对话，识别需要由你推动的重要事项。
-- **生成 prompt**：汇总目标、当前进度、已作出的决定和完成标准，可直接交由任意 Agent 执行。
+- **自动识别**：分析 Agent 对话，识别需要你决定、亲自处理或到期再办的重要事项。
+- **生成 prompt**：对可由 Agent 继续执行的事项，汇总目标、当前进度、已作出的决定和完成标准，可直接交由任意 Agent 执行。
 - **逐项处理**：每次显示一件事项，支持延后、完成、忽略和撤销。
 - **自然语言编辑**：输入文字即可调整日期、更新内容、标记完成或查询详情。
 - **来源追溯**：每件事项均可查看当前进度、下一步、日期依据和来源对话。

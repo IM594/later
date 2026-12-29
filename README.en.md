@@ -2,16 +2,18 @@
 
 [简体中文](README.md)
 
-When you run several AI agents at once, no one can keep track of every conversation. Finished work often still needs your confirmation or decision, and anything left unanswered delays progress or misses a deadline.
+When you run several AI agents at once, no one can keep track of every conversation. Finished work often leaves something for you to decide, handle yourself or return to on a certain date, and anything overlooked delays progress or misses a deadline.
 
-Later finds these items in your conversations, presents them one at a time, and writes prompts that any agent can use to carry them out. It supports more than 20 agents, including Claude Code, Codex and Cursor, and runs on macOS, Windows and Linux. The interface is in Chinese.
+Later finds these items in your conversations and brings them up one at a time, when they matter. For work that an agent can continue, it also writes a ready-to-use prompt.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/overview-dark.png"><img src="docs/overview.png" width="100%" alt="Three of five agent conversations are waiting for the user, and Later presents these items one at a time"></picture></p>
+It supports more than 20 agents, including Claude Code, Codex and Cursor, and runs on macOS, Windows and Linux. The interface is in Chinese.
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/overview-dark.png"><img src="docs/overview.png" width="100%" alt="Three of five agent conversations left something for the user to handle, and Later brings the items up one at a time"></picture></p>
 
 ## Features
 
-- **Automatic detection**: analyses agent conversations and identifies important items that need your action.
-- **Prompts**: combines the goal, current progress, decisions made and completion criteria into a prompt that any agent can carry out.
+- **Automatic detection**: analyses agent conversations and identifies important items for you to decide, handle yourself or return to on a certain date.
+- **Prompts**: for items an agent can continue, combines the goal, current progress, decisions made and completion criteria into a prompt that any agent can carry out.
 - **One item at a time**: postpone, complete, dismiss or undo.
 - **Natural language editing**: type to change dates, update content, mark items as done or ask for details.
 - **Traceable sources**: every item shows its progress, next step, the basis for its date and the original conversation.
