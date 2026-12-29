@@ -107,7 +107,7 @@ Changes must follow these rules:
 1. In `agents.py`, write a class modelled on one with a similar format. It states where conversations are kept and how to read roles, content and times. Add it to `AGENTS`.
 2. Add a made-up conversation in the real format to `check.py`.
 3. Verify it with your own conversations on your computer. State the agent's version and the number of conversations in the pull request.
-4. Update the list of agents in both READMEs.
+4. Update the list of agents in both READMEs, and how it was verified in `docs/reference.md`.
 
 ## Code and documentation
 

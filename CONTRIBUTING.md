@@ -15,11 +15,11 @@
 
 需要 [Rust](https://rustup.rs) 和 Node.js 22 及以上版本，以及各系统的编译工具：
 
-| 系统 | 依赖 |
-|---|---|
-| macOS | Xcode 或命令行工具 |
-| Ubuntu | `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev` |
-| Windows | Visual Studio 的 C++ 生成工具，并在 Git Bash 中运行以下命令 |
+| 系统      | 依赖                                                                              |
+| ------- | ------------------------------------------------------------------------------- |
+| macOS   | Xcode 或命令行工具                                                                    |
+| Ubuntu  | `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev` |
+| Windows | Visual Studio 的 C++ 生成工具，并在 Git Bash 中运行以下命令                                    |
 
 ```sh
 ./check.sh      # 运行全部测试，不读取个人数据，也不调用模型
@@ -45,31 +45,31 @@
 type(scope): summary
 ```
 
-| type | 用途 |
-|---|---|
-| `feat` | 新功能 |
-| `fix` | 问题修复 |
-| `perf` | 性能改进 |
+| type       | 用途         |
+| ---------- | ---------- |
+| `feat`     | 新功能        |
+| `fix`      | 问题修复       |
+| `perf`     | 性能改进       |
 | `refactor` | 不改变行为的代码调整 |
-| `test` | 测试 |
-| `docs` | 文档 |
-| `build` | 编译和打包 |
-| `ci` | 自动检查 |
-| `chore` | 其他维护工作 |
-| `revert` | 撤销之前的改动 |
+| `test`     | 测试         |
+| `docs`     | 文档         |
+| `build`    | 编译和打包      |
+| `ci`       | 自动检查       |
+| `chore`    | 其他维护工作     |
+| `revert`   | 撤销之前的改动    |
 
-| scope | 范围 |
-|---|---|
-| `app` | 界面、窗口、通知和托盘，即 `app/` |
-| `core` | 收集、判断和待办数据，即 `later` |
-| `agents` | 读取各 Agent 的对话，即 `agents.py` |
-| `engines` | 调用 AI 服务，即 `engines.py` |
-| `system` | 系统差异，即 `system.py` |
-| `skill` | 供 Agent 使用的 skill |
-| `release` | 签名、版本和发布 |
-| `docs` | 文档 |
-| `repo` | 仓库设置、模板和自动检查 |
-| `deps` | 第三方依赖 |
+| scope     | 范围                          |
+| --------- | --------------------------- |
+| `app`     | 界面、窗口、通知和托盘，即 `app/`        |
+| `core`    | 收集、判断和待办数据，即 `later`        |
+| `agents`  | 读取各 Agent 的对话，即 `agents.py` |
+| `engines` | 调用 AI 服务，即 `engines.py`     |
+| `system`  | 系统差异，即 `system.py`          |
+| `skill`   | 供 Agent 使用的 skill           |
+| `release` | 签名、版本和发布                    |
+| `docs`    | 文档                          |
+| `repo`    | 仓库设置、模板和自动检查                |
+| `deps`    | 第三方依赖                       |
 
 示例：`fix(core): keep the year of a date`、`feat(agents): read Gemini CLI`。
 
@@ -83,14 +83,14 @@ app/page  →  app/src  →  later  →  agents.py   读取对话
                                     system.py   系统差异，供以上三者使用
 ```
 
-| 位置 | 职责 |
-|---|---|
-| `app/page/` | 界面。`board.js` 处理事项操作和排序，`style.css` 定义颜色和尺寸 |
-| `app/src/` | 窗口、托盘、通知和定时任务，基于 Tauri |
-| `later` | 命令、自动收集和待办数据，仅使用 Python 3.9 标准库 |
-| `agents.py` | 各 Agent 的对话位置和格式，每种 Agent 一个类 |
-| `engines.py` | 各 AI 服务的调用方式，每种服务一个类 |
-| `system.py` | macOS、Linux 和 Windows 的差异 |
+| 位置           | 职责                                          |
+| ------------ | ------------------------------------------- |
+| `app/page/`  | 界面。`board.js` 处理事项操作和排序，`style.css` 定义颜色和尺寸 |
+| `app/src/`   | 窗口、托盘、通知和定时任务，基于 Tauri                      |
+| `later`      | 命令、自动收集和待办数据，仅使用 Python 3.9 标准库             |
+| `agents.py`  | 各 Agent 的对话位置和格式，每种 Agent 一个类               |
+| `engines.py` | 各 AI 服务的调用方式，每种服务一个类                        |
+| `system.py`  | macOS、Linux 和 Windows 的差异                   |
 
 改动需遵守以下规则：
 
@@ -107,7 +107,7 @@ app/page  →  app/src  →  later  →  agents.py   读取对话
 1. 在 `agents.py` 中参照格式相近的类编写新类，说明对话位置，以及角色、内容和时间的读取方式，并加入 `AGENTS`。
 2. 在 `check.py` 中添加一段虚构对话，格式与实际一致。
 3. 使用自己的真实对话在本机验证，并在 PR 中注明 Agent 版本和验证的对话数量。
-4. 更新中英文 README 中的 Agent 列表。
+4. 更新中英文 README 中的 Agent 列表，以及 `docs/reference.md` 中的验证情况。
 
 ## 代码与文档
 

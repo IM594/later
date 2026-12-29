@@ -2,65 +2,60 @@
 
 [简体中文](README.md)
 
-Later is a desktop app that finds important unfinished items in your conversations with AI agents, shows them one at a time, and writes a prompt that any agent can use to continue the work.
+Later is a desktop app for people who work with AI agents. It identifies important unfinished items in your conversations and writes prompts that any agent can use to carry them out.
 
-It runs in the macOS menu bar or the Windows and Linux system tray, and supports more than 20 agents, including Claude Code, Codex and Cursor. The interface is currently available in Chinese only.
+It supports more than 20 agents, including Claude Code, Codex and Cursor, and runs on macOS, Windows and Linux. The interface is in Chinese.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/card-dark.png"><img src="docs/card.png" width="360" alt="A Later card with a description, a due date, and buttons to view the prompt, postpone, complete or dismiss the item"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/overview-dark.png"><img src="docs/overview.png" width="100%" alt="Later identifies unfinished items in conversations with Claude Code, Codex and Cursor and writes a prompt"></picture></p>
 
 ## Features
 
-- **Automatic collection**: reads your conversations and finds items that need your action and would cost you something if missed.
-- **One item at a time**: postpone an item until tomorrow, mark it as done or dismiss it. Every action can be undone.
-- **Prompts**: each prompt covers the goal, current progress, decisions already made and completion criteria, ready to paste into any agent.
-- **Text input**: type a sentence to change a date, update an item, mark it as done or ask about it.
-- **Sources**: click a card to see its progress, next step, the basis for its date and the original conversation.
-- **Scheduling**: items for a specific day appear on that day. Items with a distant deadline appear one week ahead.
-- **Automatic completion**: when a later conversation shows that an item is settled, it is marked as done and the evidence is recorded.
-- **Notifications**: only for items that are due, close to their deadline or urgent. By default, up to 3 per day and none between 22:00 and 9:00.
+- **Automatic detection**: analyses agent conversations and identifies important items that need your action.
+- **Prompts**: combines the goal, current progress, decisions made and completion criteria into a prompt that any agent can carry out.
+- **One item at a time**: postpone, complete, dismiss or undo.
+- **Natural language editing**: type to change dates, update content, mark items as done or ask for details.
+- **Traceable sources**: every item shows its progress, next step, the basis for its date and the original conversation.
+- **Scheduling**: items appear on their specified day. Items with a distant deadline appear one week ahead.
+- **Status tracking**: completes items that later conversations show to be settled, and records the evidence.
+- **Notifications**: sent when an item is due, close to its deadline or urgent. The daily limit and quiet hours are configurable.
 
 ## Installation
 
-Download a package from [Releases](https://github.com/IM594/later/releases/latest). To update, install the new version. Your items and settings are kept.
+Download a package from [Releases](https://github.com/IM594/later/releases/latest). Install the new version to update. Existing data and settings are kept.
 
 | System | Package | How to install |
 |---|---|---|
-| macOS 14 or later | `.dmg` | Drag Later into the Applications folder. If Apple's command line tools are missing, the app guides you through installing them |
+| macOS 14 or later | `.dmg` | Drag Later into the Applications folder. On first launch, the app checks for Apple's command line tools and guides you through installing them |
 | Ubuntu 22.04, Debian 12 or later | `.deb` | `sudo apt install ./Later_*.deb` |
 | Fedora | `.rpm` | `sudo dnf install ./Later-*.rpm` |
-| Windows 10, 11 | `.exe` | The package is not signed yet. When Windows reports an unknown publisher, choose "More info", then "Run anyway" |
-
-The macOS version is verified in daily use. On Linux and Windows, installing, viewing items and copying prompts are covered by automated tests. Notifications and the tray icon have not been verified on physical devices.
+| Windows 10, 11 | `.exe` | Run the installer. If Windows reports an unknown publisher, choose "More info", then "Run anyway" |
 
 To build from source, see [Contributing](CONTRIBUTING.en.md).
 
-## Choosing an AI service
+## AI services
 
-Later asks you to choose an AI service when it first opens. Until you do, it does not read conversations or send anything.
+On first launch, choose the AI service that analyses your conversations. Later starts reading conversations only after you have chosen one.
 
-| AI service | Cost and requirements |
+| AI service | Description |
 |---|---|
-| Claude Code, Codex | Uses the quota of your own account |
-| Doubao | Uses the quota of your own account and requires the `doubao` command. Verified with a personal account |
-| Custom API | Billed by your provider. Requires an OpenAI-compatible chat API. With a local model such as Ollama, conversations never leave your computer |
-| None | Does not read conversations. Only receives items written by agents |
+| Claude Code, Codex | Uses your existing account and its quota |
+| Doubao | Uses your existing account and its quota. Requires the `doubao` command |
+| Custom API | Any service with an OpenAI-compatible chat API, including local models such as Ollama. Cloud services are billed by their provider |
+| None | Does not read conversations. Only receives items added by agents |
 
 ## Privacy and data
 
-- Once a conversation has been idle for 30 minutes, its new content is sent to the AI service you chose in order to find items. Later has no server of its own.
-- Text that looks like a key or token is masked before it is sent.
-- The sending history in Settings keeps what was sent, how the model answered and what was done with it for 7 days.
-- Individual agents and folders can be excluded in Settings. Turning the AI service off stops all reading and sending.
-- Data is stored on your computer and can be cleared at any time. See [Commands and configuration](docs/reference.md#数据) (in Chinese) for its location.
+- **Local storage**: all data is stored on your computer. Cached conversations and the sending history can be cleared at any time. See [Commands and configuration](docs/reference.md#数据) (in Chinese) for its location.
+- **Direct connection**: conversation content is sent only to the AI service you choose. Later has no relay server. With a local model, it never leaves your computer.
+- **Key masking**: detected keys and tokens are masked before anything is sent.
+- **Sending history**: shows the content sent, the answers of the model and the results for the last 7 days.
+- **Reading scope**: exclude individual agents and folders, or stop reading at any time.
 
 ## Supported agents
 
-| Verified with | Agents |
-|---|---|
-| Real conversations | Claude Code, Codex, Cursor, OpenCode, Copilot, Antigravity, Kimi Code, DeepSeek Harness, iFlow, Droid, Cline, Pi, Doubao |
-| Sample data | Gemini CLI, WorkBuddy, CodeBuddy, ZCode, Qoder, MiniMax Code, Step Code, Grok Build, Oh My Pi |
+Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode, Antigravity, Kimi Code, DeepSeek Harness, Droid, Cline, Qoder, iFlow, Pi, Oh My Pi, WorkBuddy, CodeBuddy, ZCode, MiniMax Code, Step Code, Grok Build and Doubao.
 
-Later detects the agents installed on your computer. If an agent changes its storage format and can no longer be read, the app shows a message. Please [open an issue](https://github.com/IM594/later/issues/new/choose).
+Later detects the agents installed on your computer. To add support for another agent, see [Contributing](CONTRIBUTING.en.md#adding-an-agent).
 
 Agents can also add items directly. Turning on "允许 Agent 写入待办" (allow agents to add items) in Settings installs the `later` command and a skill for Claude Code and Codex.
 
