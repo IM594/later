@@ -110,13 +110,19 @@ HAN = r'[\u4e00-\u9fff]'
 NEAR = {'大前天': -3, '前天': -2, '昨天': -1, '昨晚': -1, '今天': 0, '今晚': 0, '今早': 0, '明天': 1, '明早': 1, '明晚': 1, '后天': 2, '大后天': 3}
 
 
-def pin(text, base=None):
+# `known` holds days that are already certain, such as the deadline; a day said without its year means one of them first.
+def pin(text, base=None, known=()):
     base = base or datetime.datetime.now()
     day = lambda d: '{' + d.strftime('%Y-%m-%d') + '}'
     def dated(month, number):
+        for date in known:
+            if date and date[5:10] == f'{month:02}-{number:02}': return '{' + date[:10] + '}'
         for year in sorted((base.year - 1, base.year, base.year + 1), key=lambda y: abs((datetime.date(y, month, min(number, 28)) - base.date()).days)):
             try: return day(datetime.date(year, month, number))
             except ValueError: continue
+    def in_year(found):
+        try: return day(datetime.date(int(found[1]) if found[1] else base.year + {'去': -1, '今': 0, '明': 1, '后': 2}[found[2]], int(found[3]), int(found[4])))
+        except ValueError: return found[0]
     def numbered(found):
         number, choices = int(found[1]), []
         for shift in (-1, 0, 1):
@@ -139,6 +145,7 @@ def pin(text, base=None):
         return found[0] if hour > 23 or minute > 59 else '{' + (found[1] or base.strftime('%Y-%m-%d')) + f' {hour:02}:{minute:02}' + '}'
     rules = [
         (r'(?<![\d{+.-])(\d{4}-\d\d-\d\d)(?![\d-])', lambda f: '{' + f[1] + '}'),
+        (r'(?:(?<!\d)(20\d\d)\s*年|([去今明后])年)\s*(1[0-2]|0?[1-9])\s*月\s*(3[01]|[12]\d|0?[1-9])\s*[日号]', in_year),
         (r'(?<![\d.])(1[0-2]|0?[1-9])\s*月\s*(3[01]|[12]\d|0?[1-9])\s*[日号]', lambda f: dated(int(f[1]), int(f[2])) or f[0]),
         (r'(?<![\w.{/-])(1[0-2]|0[1-9])-(3[01]|[12]\d|0[1-9])(?![\w}/-])', lambda f: dated(int(f[1]), int(f[2])) or f[0]),
         (r'(?<![\w.月-])(3[01]|[12]\d|[1-9])\s*号(?![楼线机店位码院])', numbered),
@@ -572,8 +579,8 @@ def insert(data, candidate, verdict, key, proj, by):
     if any(plain(i['title']) == plain(candidate['title']) and is_open(i) for i in data['items']): return None
     start, due = days(candidate, verdict)
     item = {'id': 'i' + uuid.uuid4().hex[:8], 'proj': proj, 'title': candidate['title'], 'said': today(), 'at': now(),
-            'stop': pin(candidate['stop']), 'next': pin(candidate['next']), 'why': verdict['loss'], 'key': key, 'by': by, 'kind': 'reply' if candidate.get('reply') and candidate.get('kind') == 'reply' else 'do'}
-    item['ask'] = pin(verdict.get('ask') or candidate.get('ask') or candidate['next'])
+            'stop': pin(candidate['stop'], known=(due, start)), 'next': pin(candidate['next'], known=(due, start)), 'why': verdict['loss'], 'key': key, 'by': by, 'kind': 'reply' if candidate.get('reply') and candidate.get('kind') == 'reply' else 'do'}
+    item['ask'] = pin(verdict.get('ask') or candidate.get('ask') or candidate['next'], known=(due, start))
     item['buttons'] = buttons(candidate)
     if candidate.get('state'): item['kind'] = 'reply'
     if verdict.get('quiet'): item['quiet'] = True
@@ -599,9 +606,9 @@ def refresh(data, item, candidate, verdict, key):
     if not reply and item.get('prompt'): candidate = {**candidate, 'prompt': candidate.get('prompt') or item['prompt']}
     for name in ('reply', 'prompt', 'trigger', 'quiet', 'source', 'heard', 'checked', 'said_date'): item.pop(name, None)
     item.update({k: candidate[k] for k in ('title', 'stop', 'next', 'quote', 'reply', 'prompt', 'gone') if candidate.get(k)})
-    for name in ('stop', 'next'): item[name] = pin(item[name])
-    item.update(ask=pin(verdict.get('ask') or candidate.get('ask') or candidate['next']), buttons=buttons(candidate), why=verdict['loss'], kind='reply' if reply else 'do', key=key, said=today(), at=now())
     start, due = days(candidate, verdict)
+    for name in ('stop', 'next'): item[name] = pin(item[name], known=(due, start))
+    item.update(ask=pin(verdict.get('ask') or candidate.get('ask') or candidate['next'], known=(due, start)), buttons=buttons(candidate), why=verdict['loss'], kind='reply' if reply else 'do', key=key, said=today(), at=now())
     if due: item['due'] = due
     elif 'due' in verdict: item.pop('due', None)
     if verdict.get('urgent'): item['urgent'] = True
@@ -1409,7 +1416,7 @@ def tell(args):
                 elif item.get('due') and item['due'] <= start[:10]: item.pop('due')
             else: item['trigger'] = trigger_for(data, answer['when'])
         elif did == 'changed':
-            for name in ('title', 'ask', 'stop', 'next'): item[name] = pin(answer[name] or item[name])
+            for name in ('title', 'ask', 'stop', 'next'): item[name] = pin(answer[name] or item[name], known=(as_date(answer['due']), as_moment(answer['when'])))
             item['title'] = answer['title']; item.pop('said_date', None); item.pop('gone', None)
             if as_date(answer['due']): item['due'] = as_date(answer['due'])
             else: item.pop('due', None); item.pop('urgent', None)

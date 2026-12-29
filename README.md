@@ -8,9 +8,7 @@ Later 住在菜单栏（Windows 和 Linux 上是托盘）里，从你和 Agent �
 
 ## 安装
 
-安装包还在准备。macOS 版已经能用，可以先[自己编译](CONTRIBUTING.md)；Linux 和 Windows 版正在测试。
-
-准备好以后，从 [Releases](https://github.com/IM594/later/releases) 下载：
+从 [Releases](https://github.com/IM594/later/releases/latest) 下载。更新时下载新的再装一遍，待办和设置都会留着。
 
 | 系统 | 下载哪个 | 说明 |
 |---|---|---|
@@ -18,6 +16,8 @@ Later 住在菜单栏（Windows 和 Linux 上是托盘）里，从你和 Agent �
 | Ubuntu 22.04、Debian 12 以上 | `.deb` | `sudo apt install ./Later_*.deb` |
 | Fedora | `.rpm` | `sudo dnf install ./Later-*.rpm` |
 | Windows 10、11 | `.exe` | 还没有签名，系统会提示“未知发布者”，点“更多信息”再点“仍要运行” |
+
+macOS 版每天在用。Linux 和 Windows 版是新的：安装、看待办、复制 prompt 都自动测过，通知和托盘图标还没在真实的电脑上试过，遇到问题欢迎[告诉我](https://github.com/IM594/later/issues/new/choose)。
 
 **自己编译**：要先装好 [Rust](https://rustup.rs) 和 Node.js，步骤见[参与开发](CONTRIBUTING.md)。
 
