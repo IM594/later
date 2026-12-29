@@ -2,11 +2,11 @@
 
 [English](README.en.md)
 
-Later 是面向 AI Agent 用户的桌面应用。它从你与 Agent 的对话中识别尚未完成的重要事项，并生成 prompt，供任意 Agent 继续执行。
+同时运行多个 AI Agent 时，人的注意力难以兼顾每一段对话。Agent 完成工作后，往往还有事项等待你确认或决定；未能及时处理，就会延误进度或错过期限。
 
-支持 Claude Code、Codex、Cursor 等 20 余种 Agent，适用于 macOS、Windows 和 Linux。
+Later 从对话中识别这些事项，逐件呈现，并生成 prompt，供任意 Agent 继续执行。支持 Claude Code、Codex、Cursor 等 20 余种 Agent，适用于 macOS、Windows 和 Linux。
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/overview-dark.png"><img src="docs/overview.png" width="100%" alt="Later 从 Claude Code、Codex 和 Cursor 的对话中识别未完成事项，并生成 prompt"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/overview-dark.png"><img src="docs/overview.png" width="100%" alt="五个 Agent 的对话中有三个正在等待用户，Later 将这些事项逐件呈现"></picture></p>
 
 ## 功能
 

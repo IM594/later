@@ -2,11 +2,11 @@
 
 [简体中文](README.md)
 
-Later is a desktop app for people who work with AI agents. It identifies important unfinished items in your conversations and writes prompts that any agent can use to carry them out.
+When you run several AI agents at once, no one can keep track of every conversation. Finished work often still needs your confirmation or decision, and anything left unanswered delays progress or misses a deadline.
 
-It supports more than 20 agents, including Claude Code, Codex and Cursor, and runs on macOS, Windows and Linux. The interface is in Chinese.
+Later finds these items in your conversations, presents them one at a time, and writes prompts that any agent can use to carry them out. It supports more than 20 agents, including Claude Code, Codex and Cursor, and runs on macOS, Windows and Linux. The interface is in Chinese.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/overview-dark.png"><img src="docs/overview.png" width="100%" alt="Later identifies unfinished items in conversations with Claude Code, Codex and Cursor and writes a prompt"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/overview-dark.png"><img src="docs/overview.png" width="100%" alt="Three of five agent conversations are waiting for the user, and Later presents these items one at a time"></picture></p>
 
 ## Features
 
