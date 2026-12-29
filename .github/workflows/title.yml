@@ -1,0 +1,20 @@
+name: title
+on:
+  pull_request: { types: [opened, edited, reopened, synchronize] }
+permissions: {}
+concurrency: { group: "title-${{ github.event.pull_request.number }}", cancel-in-progress: true }
+jobs:
+  title:
+    name: title
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # A pull request is squashed into one commit that carries its title.
+      - env: { TITLE: "${{ github.event.pull_request.title }}" }
+        run: |
+          types='feat|fix|perf|refactor|test|docs|build|ci|chore|revert'
+          scopes='app|core|agents|engines|system|skill|release|docs|repo|deps'
+          if ! [[ "$TITLE" =~ ^($types)\(($scopes)\)!?:\ [^[:space:]].*$ ]] || [ "${#TITLE}" -gt 72 ]; then
+            echo "::error::The title must read type(scope): summary, in at most 72 characters. Types: ${types//|/, }. Scopes: ${scopes//|/, }. See CONTRIBUTING.md."
+            exit 1
+          fi

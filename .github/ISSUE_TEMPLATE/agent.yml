@@ -1,18 +1,18 @@
-name: 某个 Agent 读不出来
-description: 对话没有被读到，或者读错了
+name: Agent 读取问题 / Agent cannot be read
+description: 对话未被读取或读取有误 / Conversations are missing or read incorrectly
 labels: [agent]
 body:
   - type: markdown
-    attributes: { value: "**请不要贴真实对话、密钥或公司名。**" }
+    attributes: { value: "**请勿提交真实对话、密钥或公司名称。** / **Do not include real conversations, keys or company names.**" }
   - type: input
     id: agent
-    attributes: { label: 哪个 Agent，什么版本, placeholder: "Codex 1.2.3" }
+    attributes: { label: Agent 名称与版本 / Agent and version, placeholder: "Codex 1.2.3" }
     validations: { required: true }
   - type: input
     id: system
-    attributes: { label: 系统和 Later 的版本, placeholder: "macOS 15.2，Later 0.0.1" }
+    attributes: { label: 系统与 Later 版本 / System and Later version, placeholder: "macOS 15.2, Later 0.0.1" }
     validations: { required: true }
   - type: textarea
     id: what
-    attributes: { label: 看到了什么, description: 窗口上的提示，或者 `later agents` 里这个 Agent 的那一行（把用户名遮掉） }
+    attributes: { label: 提示内容 / Message, description: "应用中的提示，或 `later agents` 输出中该 Agent 的一行，请隐去用户名。 / The message in the app, or the agent's line in the output of `later agents`, without your user name." }
     validations: { required: true }

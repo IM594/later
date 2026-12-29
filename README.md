@@ -1,73 +1,76 @@
 # Later
 
-**同时开着很多 AI Agent，总有几件事在等你，但你记不住是哪几件。**
+[English](README.en.md)
 
-Later 住在菜单栏（Windows 和 Linux 上是托盘）里，从你和 Agent 的对话里找出忘了会有损失的事，一次只给你看一件：是什么、要做什么。不记得前因后果也能直接动手。
+同时运行多个 AI Agent 时，人的注意力难以兼顾每一段对话。Agent 完成工作后，往往留下需要你决定、亲自处理或到期再办的事项；一旦遗漏，就会延误进度或错过期限。
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/card-dark.png"><img src="docs/card.png" width="360" alt="Later 的小窗：一张卡片写着一件事，下面是查看 prompt、明天再说、做完了、不用管了"></picture></p>
+Later 从对话中识别这些事项，在合适的时间逐件提醒。需要 Agent 继续执行的，还会生成可直接使用的 prompt。
+
+支持 Claude Code、Codex、Cursor 等 20 余种 Agent，适用于 macOS、Windows 和 Linux。
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/overview-dark.png"><img src="docs/overview.png" width="100%" alt="五个 Agent 的对话中有三个留下了需要用户处理的事项，Later 逐件提醒"></picture></p>
+
+## 功能
+
+- **自动识别**：分析 Agent 对话，识别需要你决定、亲自处理或到期再办的重要事项。
+- **生成 prompt**：对可由 Agent 继续执行的事项，汇总目标、当前进度、已作出的决定和完成标准，可直接交由任意 Agent 执行。
+- **逐项处理**：每次显示一件事项，支持延后、完成、忽略和撤销。
+- **自然语言编辑**：输入文字即可调整日期、更新内容、标记完成或查询详情。
+- **来源追溯**：每件事项均可查看当前进度、下一步、日期依据和来源对话。
+- **时间管理**：事项在指定日期显示，截止日期较远的事项提前一周显示。
+- **状态同步**：根据后续对话自动完成已了结的事项，并记录依据。
+- **通知**：在事项到期、临近截止或需要尽快处理时发送通知。每日上限和免打扰时段均可设置。
 
 ## 安装
 
-从 [Releases](https://github.com/IM594/later/releases/latest) 下载。更新时下载新的再装一遍，待办和设置都会留着。
+从 [Releases](https://github.com/IM594/later/releases/latest) 下载安装包。安装新版本即可完成更新，已有数据和设置会保留。
 
-| 系统 | 下载哪个 | 说明 |
+| 系统 | 安装包 | 安装方法 |
 |---|---|---|
-| macOS 14 以上 | `.dmg` | 把 Later 拖进“应用程序”。电脑上没有 Apple 的命令行工具时，它会带你装好 |
-| Ubuntu 22.04、Debian 12 以上 | `.deb` | `sudo apt install ./Later_*.deb` |
+| macOS 14 及以上 | `.dmg` | 将 Later 拖入“应用程序”文件夹。首次启动时，应用会检查并引导安装 Apple 命令行工具 |
+| Ubuntu 22.04、Debian 12 及以上 | `.deb` | `sudo apt install ./Later_*.deb` |
 | Fedora | `.rpm` | `sudo dnf install ./Later-*.rpm` |
-| Windows 10、11 | `.exe` | 还没有签名，系统会提示“未知发布者”，点“更多信息”再点“仍要运行” |
+| Windows 10、11 | `.exe` | 运行安装程序。系统显示“未知发布者”时，依次选择“更多信息”“仍要运行” |
 
-macOS 版每天在用。Linux 和 Windows 版是新的：安装、看待办、复制 prompt 都自动测过，通知和托盘图标还没在真实的电脑上试过，遇到问题欢迎[告诉我](https://github.com/IM594/later/issues/new/choose)。
+从源码编译的方法见[贡献指南](CONTRIBUTING.md)。
 
-**自己编译**：要先装好 [Rust](https://rustup.rs) 和 Node.js，步骤见[参与开发](CONTRIBUTING.md)。
+## AI 服务
 
-打开后先选用哪个 AI 服务。选好之前，它不读对话，也不发送任何内容。
+首次启动时选择用于分析对话的 AI 服务。完成选择后，Later 才会读取对话。
 
-| AI 服务 | 花什么 |
+| AI 服务 | 说明 |
 |---|---|
-| Claude Code、Codex | 你自己账号的额度 |
-| 豆包 | 同上，电脑上装了 `doubao` 命令才会列出。按个人账号测试过 |
-| 自定义 API | 按用量付费，要兼容 OpenAI 的对话接口。填 Ollama 这类本机模型的地址，对话就不出这台电脑 |
-| 暂不使用 | 不去对话里找，Agent 写进来的照样收、照样提醒 |
+| Claude Code、Codex | 使用现有账号及其额度 |
+| 豆包 | 使用现有账号及其额度，需要安装 `doubao` 命令 |
+| 自定义 API | 支持兼容 OpenAI 对话接口的服务，包括 Ollama 等本机模型。云端服务的费用由服务商收取 |
+| 暂不使用 | 不读取对话，仅接收 Agent 写入的事项 |
 
-## 怎么用
+## 隐私与数据
 
-- **一次一件**。看完点“明天再说”“做完了”或“不用管了”，下一件就上来。点错了按“撤销”或 ⌘Z（Ctrl+Z）。想先看别的，用两端的箭头或两指滑动。
-- **交给 Agent**。点“查看 prompt”，会看到一段用你的口吻写好的话：要做什么、做到哪了、你定过什么、做到什么样算完。没问题再按一次复制，贴给任何一个 Agent 都能接着做。
-- **说一句就改**。直接打字：“已经发了”“下周一再弄”“草稿放哪了”。卡片会划掉、改期、改成剩下的事，或者回答你。
-- **想知道依据，点一下卡片**。背面写着现在到哪了、下一步、日期是谁说的、来自哪次对话。
-- **到时候才出现**。到某天才能做的事那天才来；有期限的马上能看到，期限还远的提前一周。
-- **自己会划掉**。之后的对话里已经了结的，它会自己划掉，并写上依据。
-- **少打扰**。只提醒到日子的、快截止的和拖不得的，默认一天最多 3 次，晚上不响。
+- **本机存储**：所有数据保存在本机，对话缓存和发送记录可随时清除。存储位置见[命令和配置文件](docs/reference.md#数据)。
+- **直接连接**：对话内容仅发送至你选择的 AI 服务，Later 不设中转服务器。使用本机模型时，对话不会离开你的电脑。
+- **密钥遮盖**：发送前自动遮盖识别到的密钥。
+- **发送记录**：可查看最近 7 天的发送内容、模型回答和处理结果。
+- **读取范围**：可排除指定的 Agent 和文件夹，或随时停止读取。
 
-所有事都在主窗口里，做完的和不用管的也能拿回来。
+## 支持的 Agent
 
-## 你的对话去了哪里
+Claude Code、Codex、Cursor、GitHub Copilot、Gemini CLI、OpenCode、Antigravity、Kimi Code、DeepSeek Harness、Droid、Cline、Qoder、iFlow、Pi、Oh My Pi、WorkBuddy、CodeBuddy、ZCode、MiniMax Code、Step Code、Grok Build、豆包。
 
-- 停下来超过半小时的对话里新增的部分，会发给**你选的那个 AI 服务**，用来找出待办。除此之外不发往任何地方，Later 没有自己的服务器。
-- 像密钥的内容会先遮掉再发。
-- 设置里的“发送记录”能看到最近 7 天每一次发了什么、模型怎么回答、哪件事没收以及为什么。
-- 哪个 Agent、哪个文件夹不想让它看，在设置里关掉。把 AI 服务设为“关闭”，就不再读取，也不再发送。
-- 数据都在你自己的电脑上，[具体位置](docs/reference.md#数据)，可以随时清除。
+Later 自动识别本机已安装的 Agent。如需支持其他 Agent，请参阅[贡献指南](CONTRIBUTING.md#新增-agent)。
 
-## 能读哪些 Agent
+Agent 也可以直接写入事项。在设置中开启“允许 Agent 写入待办”后，Later 会安装 `later` 命令，以及适用于 Claude Code 和 Codex 的 skill。
 
-| | |
-|---|---|
-| 用真实对话测过 | Claude Code、Codex、Cursor、OpenCode、Copilot、Antigravity、Kimi Code、DeepSeek Harness、iFlow、Droid、Cline、Pi、豆包 |
-| 只用样本测过 | Gemini CLI、WorkBuddy、CodeBuddy、ZCode、Qoder、MiniMax Code、Step Code、Grok Build、Oh My Pi |
-
-电脑上有哪个就读哪个。Agent 更新后换了存储格式，可能会读不出来，窗口上会写明；遇到了欢迎[告诉我](https://github.com/IM594/later/issues/new/choose)。
-
-也可以让 Agent 自己写进来：在设置里打开“允许 Agent 写入待办”，会装好 `later` 命令和给 Claude Code、Codex 的 skill。
-
-## 更多
+## 文档
 
 - [命令和配置文件](docs/reference.md)
-- [参与开发](CONTRIBUTING.md)
+- [贡献指南](CONTRIBUTING.md)
+- [更新记录](CHANGELOG.md)
 
-这是一个人空闲时维护的项目，回复可能会慢。
+## 致谢
 
-各个 Agent 把对话放在哪、是什么格式，参考了 [CC Switch](https://github.com/farion1231/cc-switch) 和 [Magpie](https://github.com/yetone/magpie)，感谢它们。
+各 Agent 的对话存储位置和格式参考了 [CC Switch](https://github.com/farion1231/cc-switch) 和 [Magpie](https://github.com/yetone/magpie)。
 
-[MIT 许可证](LICENSE)
+## 许可证
+
+[MIT](LICENSE)

@@ -1,13 +1,18 @@
-name: 其他问题
-description: 界面、提醒、收集的结果不对
+name: 问题反馈 / Bug report
+description: 界面、通知或收集结果不符合预期 / The interface, notifications or collected items are not as expected
+labels: [bug]
 body:
   - type: markdown
-    attributes: { value: "**请不要贴真实对话、密钥或公司名。**截图前先看看卡片上写了什么。" }
+    attributes: { value: "**请勿提交真实对话、密钥或公司名称，上传截图前请检查卡片内容。** / **Do not include real conversations, keys or company names. Check screenshots before uploading.**" }
   - type: textarea
-    id: what
-    attributes: { label: 做了什么，看到了什么，本来以为会怎样 }
+    id: steps
+    attributes: { label: 复现步骤 / Steps to reproduce }
+    validations: { required: true }
+  - type: textarea
+    id: result
+    attributes: { label: 预期结果与实际结果 / Expected and actual results }
     validations: { required: true }
   - type: input
     id: system
-    attributes: { label: 系统和 Later 的版本, placeholder: "macOS 15.2，Later 0.0.1" }
+    attributes: { label: 系统与 Later 版本 / System and Later version, placeholder: "macOS 15.2, Later 0.0.1" }
     validations: { required: true }
