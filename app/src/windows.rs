@@ -52,6 +52,13 @@ fn show_now(app: &AppHandle, name: &str) {
     if !is_shown(app, name) { let _ = window.emit_to(name, "opened", ()); }
     let _ = window.show();
     let _ = window.set_focus();
+    // A window manager may only take note of the window after it has been asked to give it the keyboard.
+    #[cfg(target_os = "linux")]
+    std::thread::spawn(move || for _ in 0..5 {
+        std::thread::sleep(Duration::from_millis(60));
+        if window.is_focused().unwrap_or(true) || !window.is_visible().unwrap_or(false) { return }
+        let _ = window.set_focus();
+    });
 }
 
 pub fn hide(app: &AppHandle, name: &str) {

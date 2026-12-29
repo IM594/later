@@ -34,4 +34,7 @@ press Return; sleep 4; look 3-copied
 press Right; sleep 2; look 4-turned
 # Copying the prompt puts the item off until tomorrow, and that has to reach the file by way of the command.
 grep -q '"from"' "$root/items.json" || { ls -la "$root"; cat "$root/log.jsonl" 2>/dev/null; echo "later: the keys changed nothing" >&2; exit 1; }
+# And what somebody sees who has never opened it.
+pkill -x later 2>/dev/null || taskkill //F //IM later.exe; sleep 2
+rm "$root/config.json"; start & sleep 10; look 5-first
 echo "later: works on $RUNNER_OS"

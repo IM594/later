@@ -161,6 +161,7 @@ html:not([data-system="macos"]) .small .desk { box-shadow: inset 0 0 0 1px var(-
 .whole { position: relative; display: block; width: 100%; text-align: left; }
 .whole:hover { background: var(--hover); }
 .whole:active { background: var(--press); }
+.whole:focus-visible { border-radius: 12px; box-shadow: inset 0 0 0 2px var(--soft); }
 .entry { width: 260px; height: 28px; text-align: right; }
 .choose { position: relative; flex: none; }
 .choose select { appearance: none; padding-right: 28px; }
