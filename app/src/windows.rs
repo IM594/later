@@ -67,8 +67,9 @@ pub fn hide(app: &AppHandle, name: &str) {
     if name == "small" { now(app).closed = Some(Instant::now()) }
     let _ = window.hide();
     let _ = window.emit_to(name, "closed", ());
+    // Leaving the Dock takes the keyboard away, also from a small window that has just been opened.
     #[cfg(target_os = "macos")]
-    if !is_shown(app, "main") && !is_shown(app, "settings") { let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory); }
+    if !["main", "settings", "small"].iter().any(|name| is_shown(app, name)) { let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory); }
 }
 
 // Beside its icon. False when the icon cannot be seen, because a full menu bar leaves it out.

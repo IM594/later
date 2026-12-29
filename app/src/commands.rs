@@ -62,7 +62,7 @@ pub fn chosen(app: AppHandle, engine: String) {
     let is_first = !windows::is_shown(&app, "settings");
     if engine != "none" { now(&app).is_first = changed("cursors.json").is_none(); crate::collect(&app, true) }
     // From here on it lives under the bookmark.
-    if is_first { windows::hide(&app, "main"); windows::show(&app, "small") }
+    if is_first { windows::show(&app, "small"); windows::hide(&app, "main") }
 }
 #[tauri::command]
 pub fn collect(app: AppHandle) { crate::collect(&app, true) }
