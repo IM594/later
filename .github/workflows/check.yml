@@ -63,7 +63,7 @@ jobs:
   release:
     needs: [check, version]
     if: ${{ needs.version.outputs.new }}
-    name: release ${{ needs.version.outputs.new }}
+    name: release
     # Waits for the owner's approval; the signing keys can be read here only, and only after that.
     environment: release
     runs-on: macos-26
