@@ -6,7 +6,7 @@
 
 ## 在本机跑起来
 
-需要 [Rust](https://rustup.rs) 和 Node.js 22 以上，再按系统装一点东西：macOS 要 Xcode 或命令行工具；Ubuntu 要 `libwebkit2gtk-4.1-dev librsvg2-dev libdbus-1-dev`；Windows 要 Visual Studio 的 C++ 生成工具，并在 Git Bash 里运行下面的命令。
+需要 [Rust](https://rustup.rs) 和 Node.js 22 以上，再按系统装一点东西：macOS 要 Xcode 或命令行工具；Ubuntu 要 `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev`；Windows 要 Visual Studio 的 C++ 生成工具，并在 Git Bash 里运行下面的命令。
 
 ```sh
 ./check.sh      # 全部测试，不碰你自己的数据，也不会真的调用模型

@@ -10,7 +10,7 @@ pub fn is_shown(app: &AppHandle, name: &str) -> bool { window(app, name).is_some
 pub fn make(app: &AppHandle, name: &str) -> tauri::Result<WebviewWindow> {
     let page = WebviewWindowBuilder::new(app, name, WebviewUrl::App(format!("{name}.html").into())).visible(false).background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled);
     let page = match name {
-        "small" => page.title("Later").inner_size(SMALL.0, SMALL.1).resizable(false).decorations(false).transparent(true).shadow(true).always_on_top(true).visible_on_all_workspaces(true).skip_taskbar(true).accept_first_mouse(true),
+        "small" => page.title("Later").inner_size(SMALL.0, SMALL.1).resizable(false).decorations(false).transparent(true).shadow(cfg!(target_os = "macos")).always_on_top(true).visible_on_all_workspaces(true).skip_taskbar(true).accept_first_mouse(true),
         "settings" => page.title("设置").inner_size(500.0, 620.0).resizable(false).maximizable(false).minimizable(false).center(),
         _ => {
             let page = page.title("Later").inner_size(780.0, 540.0).min_inner_size(640.0, 540.0).max_inner_size(900.0, 700.0).maximizable(false).center();
@@ -52,6 +52,13 @@ fn show_now(app: &AppHandle, name: &str) {
     if !is_shown(app, name) { let _ = window.emit_to(name, "opened", ()); }
     let _ = window.show();
     let _ = window.set_focus();
+    // A window manager may only take note of the window after it has been asked to give it the keyboard.
+    #[cfg(target_os = "linux")]
+    std::thread::spawn(move || for _ in 0..5 {
+        std::thread::sleep(Duration::from_millis(60));
+        if window.is_focused().unwrap_or(true) || !window.is_visible().unwrap_or(false) { return }
+        let _ = window.set_focus();
+    });
 }
 
 pub fn hide(app: &AppHandle, name: &str) {
@@ -60,8 +67,9 @@ pub fn hide(app: &AppHandle, name: &str) {
     if name == "small" { now(app).closed = Some(Instant::now()) }
     let _ = window.hide();
     let _ = window.emit_to(name, "closed", ());
+    // Leaving the Dock takes the keyboard away, also from a small window that has just been opened.
     #[cfg(target_os = "macos")]
-    if !is_shown(app, "main") && !is_shown(app, "settings") { let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory); }
+    if !["main", "settings", "small"].iter().any(|name| is_shown(app, name)) { let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory); }
 }
 
 // Beside its icon. False when the icon cannot be seen, because a full menu bar leaves it out.
