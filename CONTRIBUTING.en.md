@@ -29,13 +29,13 @@ You need [Rust](https://rustup.rs), Node.js 22 or later, and the build tools for
 
 ## Workflow
 
-All changes reach `main` through a pull request. Direct pushes are blocked.
+All changes reach `main` through a pull request, including the maintainers' own. Direct pushes are blocked.
 
 1. Create a branch from the latest `main`, named `type/short-description`, such as `fix/codex-dates`. External contributors work in a fork.
 2. Make the change and run `./check.sh`.
 3. Open a pull request and fill in the template. One pull request covers one topic.
 4. Checks on external pull requests run after a maintainer approves them, every time. They cover the title format, and testing, building, starting and taking screenshots on macOS, Linux and Windows.
-5. After the checks and a maintainer's review, the pull request is squashed. Its title becomes the commit title on `main`.
+5. After the checks pass, one maintainer approves and all review comments are resolved, the pull request is squashed. Its title becomes the commit title on `main`.
 
 ## Commit titles
 
