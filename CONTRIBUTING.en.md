@@ -23,7 +23,7 @@ You need [Rust](https://rustup.rs), Node.js 22 or later, and the build tools for
 
 ```sh
 ./check.sh      # Runs all tests. Does not read personal data or call a model
-./build.sh      # Builds the app. Packages are in app/target/release/bundle
+./build.sh      # Builds the app. Packages are in target/release/bundle
 ./install.sh    # Builds and installs on this computer (macOS, Debian and Ubuntu)
 ```
 
@@ -91,6 +91,7 @@ interface    app shell    core  →  engines.py  calls AI services
 | `agents.py` | Where each agent keeps its conversations and in which format, one class per agent |
 | `engines.py` | How each AI service is called, one class per service |
 | `system.py` | Differences between macOS, Linux and Windows |
+| `core/` | The new core in Rust. It is replacing the Python files above and is not in use yet |
 
 Changes must follow these rules:
 

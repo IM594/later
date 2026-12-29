@@ -8,6 +8,7 @@ jobs=()
 "$python" -I -X utf8 check.py & jobs+=($!)
 "$python" -I -X utf8 check_collect.py & jobs+=($!)
 [ -f app/check.js ] && { node app/check.js & jobs+=($!); }
+{ cargo fmt --package later-core --check && cargo clippy --quiet --package later-core --all-targets -- --deny clippy::correctness --deny clippy::suspicious && cargo test --quiet --package later-core; } & jobs+=($!)
 result=0
 for job in "${jobs[@]}"; do wait "$job" || result=1; done
 exit $result

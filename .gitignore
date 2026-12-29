@@ -1,6 +1,6 @@
 .DS_Store
 build/
 __pycache__/
-app/target/
+target/
 app/gen/
 app/python/

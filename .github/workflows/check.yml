@@ -14,9 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-26, words: "--target universal-apple-darwin --bundles app", packages: "app/target/universal-apple-darwin/release/bundle/macos/Later.tar.gz" }
-          - { os: ubuntu-22.04, words: "--bundles deb,rpm", packages: "app/target/release/bundle/*/*.deb\napp/target/release/bundle/*/*.rpm" }
-          - { os: windows-2025, words: "--bundles nsis", packages: "app/target/release/bundle/nsis/*.exe" }
+          - { os: macos-26, words: "--target universal-apple-darwin --bundles app", packages: "target/universal-apple-darwin/release/bundle/macos/Later.tar.gz" }
+          - { os: ubuntu-22.04, words: "--bundles deb,rpm", packages: "target/release/bundle/*/*.deb\ntarget/release/bundle/*/*.rpm" }
+          - { os: windows-2025, words: "--bundles nsis", packages: "target/release/bundle/nsis/*.exe" }
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40

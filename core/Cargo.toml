@@ -1,0 +1,18 @@
+[package]
+name = "later-core"
+version = "0.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+regex = "1"
+rusqlite = { version = "0.44", features = ["bundled"] }
+ruzstd = "0.9"
+serde = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.11"
+
+[dev-dependencies]
+tempfile = "3"
