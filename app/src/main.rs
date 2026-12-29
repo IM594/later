@@ -144,11 +144,11 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!()).expect("later: the app could not start")
-        .run(|app, event| match event {
+        .run(|_app, event| match event {
             tauri::RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
             tauri::RunEvent::Exit => { let _ = std::fs::remove_file(root().join("banners.pid")); }
             #[cfg(target_os = "macos")]
-            tauri::RunEvent::Reopen { .. } => windows::show_where_it_lives(app),
+            tauri::RunEvent::Reopen { .. } => windows::show_where_it_lives(_app),
             _ => {}
         });
 }

@@ -10,7 +10,7 @@ pub fn is_shown(app: &AppHandle, name: &str) -> bool { window(app, name).is_some
 pub fn make(app: &AppHandle, name: &str) -> tauri::Result<WebviewWindow> {
     let page = WebviewWindowBuilder::new(app, name, WebviewUrl::App(format!("{name}.html").into())).visible(false).background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled);
     let page = match name {
-        "small" => page.title("Later").inner_size(SMALL.0, SMALL.1).resizable(false).decorations(false).transparent(true).shadow(true).always_on_top(true).visible_on_all_workspaces(true).skip_taskbar(true).accept_first_mouse(true),
+        "small" => page.title("Later").inner_size(SMALL.0, SMALL.1).resizable(false).decorations(false).transparent(true).shadow(cfg!(target_os = "macos")).always_on_top(true).visible_on_all_workspaces(true).skip_taskbar(true).accept_first_mouse(true),
         "settings" => page.title("设置").inner_size(500.0, 620.0).resizable(false).maximizable(false).minimizable(false).center(),
         _ => {
             let page = page.title("Later").inner_size(780.0, 540.0).min_inner_size(640.0, 540.0).max_inner_size(900.0, 700.0).maximizable(false).center();

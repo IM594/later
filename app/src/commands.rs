@@ -15,7 +15,7 @@ use tauri_plugin_opener::OpenerExt;
 
 fn python(app: &AppHandle) -> PathBuf {
     #[cfg(windows)]
-    { let own = app.path().resource_dir().unwrap_or_default().join("python/python.exe"); if own.exists() { return own } return "python".into() }
+    { app.path().resource_dir().unwrap_or_default().join("python/python.exe") }
     #[cfg(not(windows))]
     { let _ = app; "/usr/bin/python3".into() }
 }
