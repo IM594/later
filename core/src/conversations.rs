@@ -34,11 +34,13 @@ enum Store {
     Open(Connection),
     Broken,
 }
+/// Is told what went wrong.
+pub type Tell = Box<dyn Fn(&str) + Send + Sync>;
 /// Losing what is kept here costs time, never an item.
 pub struct Conversations {
     path: String,
     store: Mutex<Store>,
-    tell: fn(&str),
+    tell: Tell,
 }
 
 /// The last bytes before a position, or nothing where a line is still being written.
@@ -51,7 +53,7 @@ fn seam(path: &str, end: u64) -> Result<String> {
 }
 
 impl Conversations {
-    pub fn new(path: &str, tell: fn(&str)) -> Conversations {
+    pub fn new(path: &str, tell: Tell) -> Conversations {
         Conversations { path: path.to_string(), store: Mutex::new(Store::Closed), tell }
     }
 

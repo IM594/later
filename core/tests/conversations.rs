@@ -25,7 +25,7 @@ fn home_with(variables: &[(&str, &str)]) -> Home {
     set.insert("SHELL".into(), "/usr/bin/true".into());
     let all = Agents::new(Computer::at(&path, set), Default::default());
     std::fs::create_dir_all(&all.computer.root).unwrap();
-    let talks = Conversations::new(&format!("{}/conversations.db", all.computer.root), |_| ());
+    let talks = Conversations::new(&format!("{}/conversations.db", all.computer.root), Box::new(|_| ()));
     Home { _folder: folder, path, all, talks }
 }
 fn home() -> Home {
@@ -94,7 +94,7 @@ fn only_what_is_new_is_read_again() {
     let path = format!("{}/.claude/projects/work/one.jsonl", home.path);
     let line = |text: &str| json!({ "type": "user", "message": { "content": text }, "timestamp": "2026-12-29T01:00:00Z", "cwd": "/work" }).to_string() + "\n";
     let cache = format!("{}/cache.db", home.path);
-    let fresh = || Conversations::new(&cache, |_| ());
+    let fresh = || Conversations::new(&cache, Box::new(|_| ()));
     let add = |words: &str| std::fs::OpenOptions::new().append(true).open(&path).unwrap().write_all(words.as_bytes()).unwrap();
     let said = |talks: &Conversations| talks.read(&home.all, &path).unwrap().messages.iter().map(|message| message.text.clone()).collect::<Vec<_>>();
 

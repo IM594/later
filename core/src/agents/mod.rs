@@ -270,6 +270,14 @@ impl Agents {
         self.roots.lock().unwrap().insert(key, found.clone());
         found
     }
+    /// Where an agent's conversations come from, for the user to see.
+    pub fn places_of(&self, agent: &dyn Agent) -> Arc<Vec<String>> {
+        if agent.about().places.is_empty() {
+            self.roots(agent)
+        } else {
+            self.homes(agent)
+        }
+    }
     /// Where the files are that are read.
     pub fn roots(&self, agent: &dyn Agent) -> Arc<Vec<String>> {
         match agent.kept_at() {
