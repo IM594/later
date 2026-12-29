@@ -1,0 +1,18 @@
+name: 某个 Agent 读不出来
+description: 对话没有被读到，或者读错了
+labels: [agent]
+body:
+  - type: markdown
+    attributes: { value: "**请不要贴真实对话、密钥或公司名。**" }
+  - type: input
+    id: agent
+    attributes: { label: 哪个 Agent，什么版本, placeholder: "Codex 1.2.3" }
+    validations: { required: true }
+  - type: input
+    id: system
+    attributes: { label: 系统和 Later 的版本, placeholder: "macOS 15.2，Later 0.2.0" }
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: 看到了什么, description: 窗口上的提示，或者 `later agents` 里这个 Agent 的那一行（把用户名遮掉） }
+    validations: { required: true }

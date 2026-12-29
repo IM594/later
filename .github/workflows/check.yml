@@ -1,0 +1,58 @@
+name: check
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  check:
+    # Machines are free for a public repository and paid by the minute for a private one.
+    if: ${{ !github.event.repository.private }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-26, words: "--target universal-apple-darwin --bundles app", packages: "app/target/universal-apple-darwin/release/bundle/macos/Later.tar.gz" }
+          - { os: ubuntu-22.04, words: "--bundles deb,rpm", packages: "app/target/release/bundle/*/*.deb\napp/target/release/bundle/*/*.rpm" }
+          - { os: windows-2025, words: "--bundles nsis", packages: "app/target/release/bundle/nsis/*.exe" }
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults: { run: { shell: bash } }
+    steps:
+      # The samples speak of days as they fall there.
+      - if: runner.os == 'Windows'
+        run: tzutil //s "China Standard Time" && git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: ./check.sh
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-dev librsvg2-dev libdbus-1-dev rpm xvfb imagemagick fonts-noto-cjk
+      - if: runner.os == 'macOS'
+        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - run: ./build.sh ${{ matrix.words }}
+      - name: It starts where it has never been, with items in it
+        run: |
+          case "$RUNNER_OS" in
+            macOS) root="$HOME/Library/Application Support/later"; bundle=app/target/universal-apple-darwin/release/bundle/macos; tar -czf "$bundle/Later.tar.gz" -C "$bundle" Later.app; app="$bundle/Later.app/Contents/MacOS/later";;
+            Linux) root="$HOME/.local/share/later"; sudo apt-get install -y -qq ./app/target/release/bundle/deb/*.deb; app=later;;
+            Windows) root="$APPDATA/Later"; "$(ls app/target/release/bundle/nsis/*.exe)" //S; app="$LOCALAPPDATA/Later/later.exe";;
+          esac
+          mkdir -p "$root" picture && cp app/sample.json "$root/items.json" && echo '{"engine": "none"}' > "$root/config.json"
+          if [ "$RUNNER_OS" = Linux ]; then
+            export DISPLAY=:9; Xvfb :9 -screen 0 1280x900x24 & sleep 2; dbus-run-session -- "$app" & sleep 12; import -window root picture/screen.png; pkill -x later && echo running
+          else
+            "$app" & sleep 12
+            if [ "$RUNNER_OS" = macOS ]; then screencapture -x picture/screen.png || true; pkill -x later && echo running
+            else powershell -Command 'Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $s=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $b=New-Object System.Drawing.Bitmap $s.Width,$s.Height; [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save("picture\screen.png")'; taskkill //IM later.exe //F; fi
+          fi
+          ls "$root"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() }}
+        with:
+          name: ${{ matrix.os }}
+          retention-days: 7
+          path: |
+            picture/
+            ${{ matrix.packages }}

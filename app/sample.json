@@ -1,0 +1,8 @@
+{
+  "items": [
+    { "id": "report", "title": "交差旅报销", "ask": "上海那趟的单子填好了，还差你提交。点进去核对一眼金额，交了就行。", "stop": "单子填好了，没有提交", "next": "核对金额后提交", "urgent": true, "at": "2026-12-01T08:00:00Z", "buttons": [{ "label": "查看 prompt", "do": "copy" }, { "label": "做完了", "do": "done" }], "source": { "title": "整理差旅发票", "app": "Claude Code", "at": "2026-12-01" } },
+    { "id": "home", "title": "定首页用哪一版", "ask": "记账 App 的新首页有两版，Agent 等你选一版接着做。", "stop": "两版都做好了", "next": "选一版", "kind": "reply", "at": "2026-12-01T08:00:00Z", "buttons": [{ "label": "用第一版", "do": "reply", "with": "用第一版" }] },
+    { "id": "domain", "title": "续域名", "ask": "域名下个月到期，去控制台续一年。", "stop": "没续", "next": "续费", "at": "2026-12-01T08:00:00Z" }
+  ],
+  "triggers": []
+}

@@ -1,0 +1,1 @@
+{ "identifier": "pages", "windows": ["small", "main", "settings"], "permissions": ["core:event:default", "core:menu:default", "core:window:allow-start-dragging", "core:window:allow-internal-toggle-maximize"] }

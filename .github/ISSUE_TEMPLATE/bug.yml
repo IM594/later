@@ -1,0 +1,13 @@
+name: 其他问题
+description: 界面、提醒、收集的结果不对
+body:
+  - type: markdown
+    attributes: { value: "**请不要贴真实对话、密钥或公司名。**截图前先看看卡片上写了什么。" }
+  - type: textarea
+    id: what
+    attributes: { label: 做了什么，看到了什么，本来以为会怎样 }
+    validations: { required: true }
+  - type: input
+    id: system
+    attributes: { label: 系统和 Later 的版本, placeholder: "macOS 15.2，Later 0.2.0" }
+    validations: { required: true }
