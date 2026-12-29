@@ -9,5 +9,5 @@ body:
     validations: { required: true }
   - type: input
     id: system
-    attributes: { label: 系统和 Later 的版本, placeholder: "macOS 15.2，Later 0.2.0" }
+    attributes: { label: 系统和 Later 的版本, placeholder: "macOS 15.2，Later 0.0.1" }
     validations: { required: true }
