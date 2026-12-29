@@ -8,6 +8,7 @@ use serde::Serialize;
 use serde_json::ser::{Formatter, PrettyFormatter, Serializer};
 use serde_json::Value;
 use std::io::{self, BufRead, BufReader, Cursor, Read, Seek, SeekFrom, Write};
+use unicode_normalization::UnicodeNormalization;
 
 /// A pattern that is compiled once, however often it is used.
 #[macro_export]
@@ -29,6 +30,19 @@ pub fn last(text: &str, count: usize) -> &str {
         return "";
     }
     text.char_indices().rev().nth(count - 1).map_or(text, |(at, _)| &text[at..])
+}
+
+/// The end of a text that is too long.
+pub fn clip(text: &str, limit: usize) -> String {
+    if text.chars().count() <= limit {
+        text.to_string()
+    } else {
+        format!("……{}", last(text, limit))
+    }
+}
+/// The words alone, without spaces, quotes and marks, to tell whether two texts say the same.
+pub fn plain(text: &str) -> String {
+    pattern!(r#"[\s\x1c-\x1f*`_#>|“”"'‘’]+"#).replace_all(&text.nfkc().collect::<String>(), "").into_owned()
 }
 
 /// Whatever looks like a key is covered before anything is kept or sent.

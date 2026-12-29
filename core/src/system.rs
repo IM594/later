@@ -22,7 +22,7 @@ pub fn slashed(path: &str) -> String {
 pub fn real(path: &str) -> String {
     let (mut there, mut rest) = (Path::new(path), Vec::new());
     loop {
-        if let Ok(found) = there.canonicalize() {
+        if let Ok(found) = std::path::absolute(there).and_then(|there| there.canonicalize()) {
             let mut found = slashed(&found.to_string_lossy());
             if IS_WINDOWS {
                 found = found.strip_prefix("//?/UNC/").map(|share| format!("//{share}")).unwrap_or_else(|| found.trim_start_matches("//?/").to_string());
@@ -220,4 +220,119 @@ impl Computer {
             .filter(|home| std::fs::read_dir(home).is_ok())
             .collect()
     }
+}
+
+/// Where commands are looked for, besides what the environment says.
+pub fn usual_places(home: &str, apps: &str) -> Vec<String> {
+    if IS_WINDOWS {
+        return vec![format!("{home}/.local/bin"), format!("{apps}/npm")];
+    }
+    let mut versions = find(home, ".nvm/versions/node/*/bin");
+    versions.sort_by(|one, other| other.cmp(one));
+    [vec![format!("{home}/.local/bin")], versions, vec!["/opt/homebrew/bin".into(), "/usr/local/bin".into()]].concat()
+}
+/// The full path of a command, if there is one.
+pub fn which(name: &str) -> Option<String> {
+    let endings: &[&str] = if IS_WINDOWS { &[".exe", ".cmd", ".bat"] } else { &[""] };
+    let paths = std::env::var_os("PATH")?;
+    let found =
+        std::env::split_paths(&paths).flat_map(|folder| endings.iter().map(move |ending| folder.join(format!("{name}{ending}")))).find(|path| is_command(path));
+    found.map(|path| path.to_string_lossy().into_owned())
+}
+fn is_command(path: &Path) -> bool {
+    #[cfg(unix)]
+    return path.is_file() && std::fs::metadata(path).is_ok_and(|about| std::os::unix::fs::PermissionsExt::mode(&about.permissions()) & 0o111 != 0);
+    #[cfg(not(unix))]
+    path.is_file()
+}
+/// How a program is started. What npm installs on Windows is a batch file, which would garble long texts; what it points to is run instead.
+pub fn program(name: &str) -> Command {
+    let path = which(name).unwrap_or(name.to_string());
+    if path.to_lowercase().ends_with(".cmd") || path.to_lowercase().ends_with(".bat") {
+        let words = std::fs::read(&path).map(|bytes| String::from_utf8_lossy(&bytes).into_owned()).unwrap_or_default();
+        let target = crate::pattern!(r#"%dp0%\\([^"%]+?\.(?:js|cjs|mjs|exe))""#)
+            .captures_iter(&words)
+            .last()
+            .map(|found| Path::new(&path).with_file_name("").join(&found[1]));
+        match target {
+            Some(target) if target.extension().is_some_and(|ending| ending == "exe") => return Command::new(target),
+            Some(target) => {
+                let mut node = Command::new("node");
+                node.arg(target);
+                return node;
+            }
+            None => {}
+        }
+    }
+    Command::new(path)
+}
+
+/// Whether a check the user or an agent has written down comes out well.
+pub fn is_met(check: &str) -> Result<bool> {
+    let mut command = Command::new(if IS_WINDOWS { "cmd" } else { "/bin/bash" });
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::raw_arg(command.arg("/c"), check);
+    #[cfg(not(windows))]
+    command.args(["-c", check]);
+    Ok(run(&mut command, "", Duration::from_secs(40))?.status.success())
+}
+
+/// Items can come from conversation text, so only web pages, system settings, apps and plain documents may be opened.
+pub fn openable(target: &str, computer: &Computer) -> Option<String> {
+    let settings = if IS_MAC { "x-apple.systempreferences:" } else { "ms-settings:" };
+    let is_setting = !cfg!(target_os = "linux") && target.strip_prefix(settings).is_some_and(|page| crate::pattern!(r"^[\w.?=-]+$").is_match(page));
+    if is_setting || crate::pattern!(r"^https://\S+$").is_match(target) {
+        return Some(target.to_string());
+    }
+    let path = real(&computer.expanded(target));
+    let is_document = crate::pattern!(r"\.(md|txt|pdf|png|jpe?g|docx|pages)$").is_match(&path) && Path::new(&path).is_file();
+    let is_among_apps = ["/Applications/".to_string(), "/System/Applications/".to_string(), format!("{}/Applications/", computer.home)]
+        .iter()
+        .any(|place| path.starts_with(place));
+    (is_document || IS_MAC && is_among_apps && path.ends_with(".app") && is_dir(&path)).then_some(path)
+}
+pub fn open(target: &str) -> Result<()> {
+    let mut command = Command::new(if IS_MAC {
+        "/usr/bin/open"
+    } else if IS_WINDOWS {
+        "explorer"
+    } else {
+        "xdg-open"
+    });
+    let done = run(command.arg(if IS_WINDOWS && !target.contains(':') { target.replace('/', "\\") } else { target.to_string() }), "", Duration::from_secs(40))?;
+    // Windows answers with 1 however it went.
+    if done.status.success() || IS_WINDOWS {
+        Ok(())
+    } else {
+        Err("later: this could not be opened".into())
+    }
+}
+
+/// A folder seen in two places. Windows only lets administrators make links, so there it is a copy.
+pub fn show_at(folder: &str, at: &str) -> Result<()> {
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(folder, at)?;
+    #[cfg(not(unix))]
+    {
+        std::fs::create_dir_all(at)?;
+        for name in names_in(folder) {
+            std::fs::copy(format!("{folder}/{name}"), format!("{at}/{name}"))?;
+        }
+        std::fs::write(format!("{at}/.later"), "")?;
+    }
+    Ok(())
+}
+pub fn is_shown_at(folder: &str, at: &str) -> bool {
+    if !IS_WINDOWS {
+        return exists(at) && real(at) == real(folder);
+    }
+    let words = |folder: &str| std::fs::read(format!("{folder}/SKILL.md")).ok();
+    exists(&format!("{at}/.later")) && words(at) == words(folder)
+}
+pub fn is_link(path: &str) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|about| about.is_symlink())
+}
+pub fn take_away(at: &str) -> Result<()> {
+    let done = if is_dir(at) && !is_link(at) { std::fs::remove_dir_all(at) } else { std::fs::remove_file(at) };
+    Ok(done?)
 }
