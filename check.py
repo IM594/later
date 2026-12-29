@@ -187,12 +187,13 @@ with room() as home:
     if os.name != 'nt':
         os.mkdir(home + '/bin'); today = time.strftime('%Y-%m-%dT%H:%M:%S')
         with open(home + '/bin/doubao', 'w') as f:
-            f.write('#!/bin/sh\nif [ "$1" = --list ]; then echo \'' + json.dumps({'result': {'sessions': [{'session_id': str(n), 'updated_at': today} for n in range(6)]}}) + '\'; else sleep 0.4; echo "[]"; fi\n')
+            f.write('#!/bin/sh\nif [ "$1" = --list ]; then echo \'' + json.dumps({'result': {'sessions': [{'session_id': str(n), 'updated_at': today} for n in range(6)]}}) + '\'; else echo "[]"; fi\n')
         os.chmod(home + '/bin/doubao', 0o700)
         os.environ['PATH'] = home + '/bin:' + os.environ['PATH']; later.ROOT = home
         fetched = lambda: len(os.listdir(home + '/doubao'))
-        first = (later.fetch_doubao(1.2), fetched()); second = (later.fetch_doubao(30), fetched())
-        if first[0] or not 1 <= first[1] < 6 or second != (True, 6): failed.append(('a slow Doubao', (first, second), 'some, then all'))
+        clock, ticks = time.monotonic, iter(range(100)); time.monotonic = lambda: next(ticks)
+        first = (later.fetch_doubao(3), fetched()); time.monotonic = clock; second = (later.fetch_doubao(30), fetched())
+        if first != (False, 3) or second != (True, 6): failed.append(('a slow Doubao', (first, second), 'three, then all'))
         later.ends['at'] = time.monotonic() + 0.1; began = time.monotonic()
         with contextlib.suppress(Exception): later.doubao('--export', '1', timeout=later.within(300))
         if time.monotonic() - began > 2: failed.append(('a call after the end of a collection', time.monotonic() - began, 'at most a second'))
