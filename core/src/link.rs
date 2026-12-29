@@ -1,7 +1,7 @@
 //! The command, and what tells agents about it.
 use crate::agents::by_key;
 use crate::later::Later;
-use crate::system::{exists, folder_of, is_dir, is_link, is_shown_at, real, show_at, take_away, IS_WINDOWS};
+use crate::system::{exists, folder_of, is_dir, is_link, is_shown_at, real, show_at, take_away, this_program, IS_WINDOWS};
 use crate::Result;
 use std::io::Write;
 
@@ -12,7 +12,7 @@ pub struct Package {
 }
 impl Package {
     pub fn this() -> Result<Package> {
-        let command = real(&std::env::current_exe()?.to_string_lossy());
+        let command = this_program()?;
         let beside = folder_of(&command).to_string();
         let mut places = vec![format!("{beside}/../Resources/skill"), format!("{beside}/../lib/Later/skill"), format!("{beside}/skill")];
         // Run from where it was built.
@@ -53,11 +53,14 @@ pub fn is_linked(later: &Later, package: &Package) -> bool {
 }
 
 /// Only what was made for Later is ever replaced or removed.
-fn is_ours(at: &str) -> bool {
+fn is_ours(at: &str, package: &Package) -> bool {
     if is_link(at) {
         let there =
             real(&std::fs::read_link(at).map(|there| std::path::Path::new(folder_of(at)).join(there).to_string_lossy().into_owned()).unwrap_or_default());
-        return there.contains("/Later.app/") || there.contains("/lib/Later/") || exists(&format!("{}/app/tauri.conf.json", folder_of(&there)));
+        return there == package.skill
+            || there.contains("/Later.app/")
+            || there.contains("/lib/Later/")
+            || exists(&format!("{}/app/tauri.conf.json", folder_of(&there)));
     }
     if is_dir(at) {
         return exists(&format!("{at}/.later"));
@@ -69,18 +72,18 @@ fn is_ours(at: &str) -> bool {
 pub fn link(later: &Later, package: &Package, state: State) -> Result<Option<String>> {
     let (command, skills) = (command_place(later), skill_places(later));
     let places: Vec<_> = [command.clone()].into_iter().chain(skills.iter().cloned()).collect();
-    if state == State::Keep && (!is_ours(&command) || is_linked(later, package)) {
+    if state == State::Keep && (!is_ours(&command, package) || is_linked(later, package)) {
         return Ok(None);
     }
     if state != State::Off {
         if package.command.contains("/AppTranslocation/") || package.command.starts_with("/Volumes/") {
             return Ok(Some("moved".into()));
         }
-        if let Some(taken) = places.iter().find(|at| (exists(at) || is_link(at)) && !is_ours(at)) {
+        if let Some(taken) = places.iter().find(|at| (exists(at) || is_link(at)) && !is_ours(at, package)) {
             return Ok(Some(format!("taken {taken}")));
         }
     }
-    for at in places.iter().filter(|at| is_ours(at)) {
+    for at in places.iter().filter(|at| is_ours(at, package)) {
         take_away(at)?;
     }
     if state == State::Off {

@@ -37,7 +37,9 @@ unsafe impl Send for Ears {}
 unsafe impl Sync for Ears {}
 
 // Outside an app bundle there are no reminders, and asking for them ends the process.
-fn center() -> Option<Retained<UNUserNotificationCenter>> { NSBundle::mainBundle().bundleIdentifier().map(|_| UNUserNotificationCenter::currentNotificationCenter()) }
+fn center() -> Option<Retained<UNUserNotificationCenter>> {
+    NSBundle::mainBundle().bundleIdentifier().map(|_| UNUserNotificationCenter::currentNotificationCenter())
+}
 
 // 0 while nobody knows, 1 for yes, 2 for no.
 static ALLOWED: AtomicU8 = AtomicU8::new(0);
@@ -45,10 +47,23 @@ pub fn may_notify() -> Option<bool> {
     if let Some(center) = center() {
         center.getNotificationSettingsWithCompletionHandler(&RcBlock::new(|settings: NonNull<UNNotificationSettings>| {
             let status = unsafe { settings.as_ref() }.authorizationStatus();
-            ALLOWED.store(if status == UNAuthorizationStatus::Authorized { 1 } else if status == UNAuthorizationStatus::Denied { 2 } else { 0 }, Ordering::Relaxed);
+            ALLOWED.store(
+                if status == UNAuthorizationStatus::Authorized {
+                    1
+                } else if status == UNAuthorizationStatus::Denied {
+                    2
+                } else {
+                    0
+                },
+                Ordering::Relaxed,
+            );
         }));
     }
-    match ALLOWED.load(Ordering::Relaxed) { 1 => Some(true), 2 => Some(false), _ => None }
+    match ALLOWED.load(Ordering::Relaxed) {
+        1 => Some(true),
+        2 => Some(false),
+        _ => None,
+    }
 }
 pub fn ask(app: &AppHandle) {
     let Some(center) = center() else { return };
@@ -59,10 +74,13 @@ pub fn ask(app: &AppHandle) {
         Retained::into_raw(answers) as usize
     });
     let app = app.clone();
-    center.requestAuthorizationWithOptions_completionHandler(UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound, &RcBlock::new(move |is_allowed: Bool, _: *mut NSError| {
-        ALLOWED.store(if is_allowed.as_bool() { 1 } else { 2 }, Ordering::Relaxed);
-        announce(&app);
-    }));
+    center.requestAuthorizationWithOptions_completionHandler(
+        UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound,
+        &RcBlock::new(move |is_allowed: Bool, _: *mut NSError| {
+            ALLOWED.store(if is_allowed.as_bool() { 1 } else { 2 }, Ordering::Relaxed);
+            announce(&app);
+        }),
+    );
 }
 pub fn show(_: &AppHandle, reminder: Reminder) {
     let Some(center) = center() else { return };
@@ -71,8 +89,19 @@ pub fn show(_: &AppHandle, reminder: Reminder) {
     words.setBody(&NSString::from_str(&reminder.body));
     words.setSound(Some(&UNNotificationSound::defaultSound()));
     if let Some(first) = &reminder.first {
-        let action = |name: &str, title: &str| UNNotificationAction::actionWithIdentifier_title_options(&NSString::from_str(name), &NSString::from_str(title), UNNotificationActionOptions::empty());
-        let category = UNNotificationCategory::categoryWithIdentifier_actions_intentIdentifiers_options(&id, &NSArray::from_retained_slice(&[action("first", first), action("later", "明天再说")]), &NSArray::new(), UNNotificationCategoryOptions::empty());
+        let action = |name: &str, title: &str| {
+            UNNotificationAction::actionWithIdentifier_title_options(
+                &NSString::from_str(name),
+                &NSString::from_str(title),
+                UNNotificationActionOptions::empty(),
+            )
+        };
+        let category = UNNotificationCategory::categoryWithIdentifier_actions_intentIdentifiers_options(
+            &id,
+            &NSArray::from_retained_slice(&[action("first", first), action("later", "明天再说")]),
+            &NSArray::new(),
+            UNNotificationCategoryOptions::empty(),
+        );
         center.setNotificationCategories(&NSSet::from_retained_slice(&[category]));
         words.setCategoryIdentifier(&id);
     }
@@ -82,18 +111,38 @@ pub fn clear_all_but(open: Vec<String>) {
     let Some(center) = center() else { return };
     center.getDeliveredNotificationsWithCompletionHandler(&RcBlock::new(move |shown: NonNull<NSArray<UNNotification>>| {
         let over: Vec<_> = unsafe { shown.as_ref() }.iter().map(|note| note.request().identifier()).filter(|id| !open.contains(&id.to_string())).collect();
-        if !over.is_empty() { UNUserNotificationCenter::currentNotificationCenter().removeDeliveredNotificationsWithIdentifiers(&NSArray::from_retained_slice(&over)) }
+        if !over.is_empty() {
+            UNUserNotificationCenter::currentNotificationCenter().removeDeliveredNotificationsWithIdentifiers(&NSArray::from_retained_slice(&over))
+        }
     }));
 }
 
 // MARK: at login
 
-pub fn at_login() -> bool { unsafe { SMAppService::mainAppService().status() == SMAppServiceStatus::Enabled } }
-pub fn log_in(is_on: bool) -> bool { let own = unsafe { SMAppService::mainAppService() }; unsafe { if is_on { own.registerAndReturnError() } else { own.unregisterAndReturnError() } }.is_ok() }
+pub fn at_login() -> bool {
+    unsafe { SMAppService::mainAppService().status() == SMAppServiceStatus::Enabled }
+}
+pub fn log_in(is_on: bool) -> bool {
+    let own = unsafe { SMAppService::mainAppService() };
+    unsafe {
+        if is_on {
+            own.registerAndReturnError()
+        } else {
+            own.unregisterAndReturnError()
+        }
+    }
+    .is_ok()
+}
 // The event that opened the app says who did it.
 pub fn is_at_login() -> bool {
     let code = |text: &[u8; 4]| u32::from_be_bytes(*text);
-    NSAppleEventManager::sharedAppleEventManager().currentAppleEvent().and_then(|event| unsafe { let word: Option<Retained<NSAppleEventDescriptor>> = msg_send![&event, paramDescriptorForKeyword: code(b"prdt")]; word }).is_some_and(|word| word.enumCodeValue() == code(b"lgit"))
+    NSAppleEventManager::sharedAppleEventManager()
+        .currentAppleEvent()
+        .and_then(|event| unsafe {
+            let word: Option<Retained<NSAppleEventDescriptor>> = msg_send![&event, paramDescriptorForKeyword: code(b"prdt")];
+            word
+        })
+        .is_some_and(|word| word.enumCodeValue() == code(b"lgit"))
 }
 
 // MARK: the trackpad
@@ -103,8 +152,16 @@ pub fn watch_fingers(app: &AppHandle) {
     let app = app.clone();
     let watch = RcBlock::new(move |event: NonNull<NSEvent>| -> *mut NSEvent {
         let phase = unsafe { event.as_ref() }.phase();
-        let word = if phase.contains(NSEventPhase::Began) || phase.contains(NSEventPhase::MayBegin) { "down" } else if phase.contains(NSEventPhase::Ended) || phase.contains(NSEventPhase::Cancelled) { "up" } else { "" };
-        if !word.is_empty() { let _ = app.emit("fingers", word); }
+        let word = if phase.contains(NSEventPhase::Began) || phase.contains(NSEventPhase::MayBegin) {
+            "down"
+        } else if phase.contains(NSEventPhase::Ended) || phase.contains(NSEventPhase::Cancelled) {
+            "up"
+        } else {
+            ""
+        };
+        if !word.is_empty() {
+            let _ = app.emit("fingers", word);
+        }
         event.as_ptr()
     });
     unsafe { std::mem::forget(NSEvent::addLocalMonitorForEventsMatchingMask_handler(NSEventMask::ScrollWheel, &watch)) };

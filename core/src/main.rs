@@ -1,13 +1,16 @@
 //! The `later` command, for the app, for agents and for any scheduler.
 use clap::{Args, Parser, Subcommand};
 use later_core::agents::{by_key, ALL};
+use later_core::collect::{collect, write_briefs};
 use later_core::dates::shown;
 use later_core::items::{self, by_id, entries, finish, insert, is_open, list, patch, refresh, refuse, replaceable};
+use later_core::judge::judge;
 use later_core::later::Later;
 use later_core::link::{is_linked, link, Package, State};
-use later_core::system::{changed, folder_of, is_dir, is_met, open, openable, real, seconds, Computer};
+use later_core::system::{changed, folder_of, go_on, is_dir, is_met, open, openable, real, seconds, write_private, Computer};
+use later_core::tell::tell;
 use later_core::text::{clock, hide, json, plain, Json};
-use later_core::{engines, handoff, sent, Result};
+use later_core::{doubao, engines, handoff, sent, Result};
 use serde_json::{json, Value};
 use std::process::ExitCode;
 
@@ -33,6 +36,13 @@ enum Command {
     Fire { id: String },
     /// open items and conditions
     List,
+    /// look through what has been said since the last time; run by the app, or by any scheduler
+    Collect,
+    /// archive Doubao conversations by id
+    Archive {
+        #[arg(required = true)]
+        ids: Vec<String>,
+    },
     /// which agents are read, and where
     Agents,
     /// read an agent from another folder as well
@@ -47,8 +57,12 @@ enum Command {
     Settings,
     /// print what models were asked in the last week, or one question in full
     Sent { id: Option<i64> },
+    /// write the prompt that hands an item to an agent
+    Brief { id: String },
     /// forget what was read and sent; the items stay
     Clear,
+    /// choose who judges, JSON on stdin
+    Use,
     /// save quiet hours and skipped folders, JSON on stdin
     Prefer,
     /// cross off what the computer can see is done
@@ -57,6 +71,10 @@ enum Command {
     Handoff,
     /// open what an item points to, JSON on stdin
     Open,
+    /// delete the Doubao conversation one question left behind
+    Forget { session: String, run_id: String },
+    /// change an item by what the user says about it, JSON on stdin
+    Tell,
     /// apply a change from the app, JSON on stdin
     Patch,
 }
@@ -160,6 +178,25 @@ fn run(later: &Later, command: Command) -> Result<ExitCode> {
             }
             println!("\n条件： {}", waits.iter().map(|trigger| format!("{}={}", trigger.text("id"), trigger.text("name"))).collect::<Vec<_>>().join("；"));
         }
+        Command::Collect => return Ok(if collect(later)? { ExitCode::FAILURE } else { ExitCode::SUCCESS }),
+        Command::Archive { ids } => ids.iter().try_for_each(|id| doubao::archive(later, id))?,
+        Command::Forget { session, run_id } => doubao::forget(later, &session, &run_id),
+        Command::Brief { id } => write_briefs(later, &later.files(&later.read_agents()), Some(&id))?,
+        Command::Use => {
+            if let Some(why) = use_engine(later, &asked()?)? {
+                print!("{why}");
+                return Ok(ExitCode::FAILURE);
+            }
+        }
+        Command::Tell => {
+            let request = asked()?;
+            let done = tell(later, request.text("id"), request.text("text"))?;
+            // The prompt for a changed item is written behind the user's back.
+            if done.text("did") == "changed" {
+                go_on(&["brief", request.text("id")])?;
+            }
+            println!("{}", json(&done));
+        }
         Command::Agents => {
             for agent in ALL {
                 later.agents.refresh(agent, &[])?;
@@ -244,7 +281,7 @@ fn add(later: &Later, words: Add) -> Result<()> {
     candidate["check"] = words.check.into();
     let key = words.session.filter(|key| !key.is_empty()).or_else(current_session);
     let project = words.proj.unwrap_or_else(|| later.config.project(&std::env::current_dir().unwrap_or_default().to_string_lossy()));
-    let verdict = json!({ "keep": true, "loss": words.why, "urgent": false });
+    let mut verdict = json!({ "keep": true, "loss": words.why, "urgent": false });
     if let Some(quote) = words.asked.filter(|quote| !quote.is_empty()) {
         let files = later.files(&ALL);
         let talk = key.as_ref().and_then(|key| files.get(key)).map(|path| later.read(path)).transpose()?;
@@ -253,6 +290,9 @@ fn add(later: &Later, words: Add) -> Result<()> {
             return Err("later: --asked must quote the user's own words from this session".into());
         }
         candidate["quote"] = quote.into();
+    } else if let Ok(verdicts) = judge(later, std::slice::from_ref(&candidate), &later.items()?) {
+        // What an agent took the trouble to write must not be lost because nobody could check it.
+        verdict = verdicts.into_iter().next().unwrap_or(verdict);
     }
     if !verdict["keep"].is_set() {
         later.change(|data| {
@@ -293,6 +333,55 @@ fn add(later: &Later, words: Add) -> Result<()> {
     Ok(())
 }
 
+/// Tried with one short question first, so what is saved is known to work. Otherwise says what stood in the way.
+fn use_engine(later: &Later, request: &Value) -> Result<Option<&'static str>> {
+    if request.text("engine") == "none" {
+        later.save_settings(json!({ "engine": "none" }))?;
+        // Nothing of what was read stays behind.
+        later.talks.keep(|_| false);
+        let _ = std::fs::remove_dir_all(later.path("copies"));
+        later.change(|data| {
+            data["trouble"] = Value::Null;
+            data["unread"] = json!([]);
+            Ok(())
+        })?;
+        return Ok(None);
+    }
+    let engine = engines::by_key(request.text("engine")).ok_or("later: no such engine")?;
+    let (key, mut config) = (engine.about().key, later.config.0.clone());
+    if key == "api" {
+        let (address, mut secret) = (request.text("address"), request.text("secret").trim().to_string());
+        // A key is only ever sent to the place it was given for.
+        let is_same_place = config["api"].is_set() && engines::host(address).is_some_and(|host| engines::host(config["api"].text("address")) == Some(host));
+        if secret.is_empty() && is_same_place {
+            secret = engines::saved_key(later);
+        }
+        config["api"] = json!({ "address": address, "model": request.text("model").trim(), "key": secret });
+    }
+    let mut config = match engines::attempt(later, engine, &config) {
+        Ok(config) => config,
+        Err(error) => {
+            later.log_failure(&error.to_string());
+            return Ok(Some(engines::why(&*error)));
+        }
+    };
+    let mut change = json!({ "engine": key });
+    if key != later.config.engine() {
+        change = json!({ "engine": key, "finder": null, "judge": null, "listener": null });
+    }
+    if key == "api" {
+        write_private(&later.path("api-key"), config["api"].text("key"))?;
+        items::drop(&mut config["api"], "key");
+        change["api"] = config["api"].clone();
+    }
+    later.save_settings(change)?;
+    later.change(|data| {
+        data["trouble"] = Value::Null;
+        Ok(())
+    })?;
+    Ok(None)
+}
+
 /// Any folder in or above the right one will do.
 fn choose_folder(later: &Later, key: &str, folder: &str) -> Result<()> {
     let (agent, folder) = (by_key(key).unwrap(), real(&later.agents.computer.expanded(folder)));
@@ -327,8 +416,11 @@ fn settings(later: &Later) -> Result<Value> {
         let place = places.iter().find(|place| is_dir(place));
         (!later.agents.is_empty(agent)).then(|| json!({ "key": about.key, "name": about.name, "isRead": true, "place": place, "latest": latest }))
     });
-    let engines = engines::ALL.iter().filter(|engine| engine.key != "api" && engine.is_here()).map(|engine| json!({ "key": engine.key, "name": engine.name }));
-    let has_key = std::fs::read_to_string(later.path("api-key")).is_ok_and(|key| !key.trim().is_empty());
+    let engines = engines::ALL
+        .iter()
+        .filter(|engine| engine.about().key != "api" && engine.is_here())
+        .map(|engine| json!({ "key": engine.about().key, "name": engine.about().name }));
+    let has_key = !engines::saved_key(later).is_empty();
     Ok(json!({
         "engine": config["engine"], "here": engines.collect::<Vec<_>>(), "linked": is_linked(later, &Package::this()?), "address": config["api"].text("address"), "model": config["api"].text("model"),
         "hasKey": has_key, "quiet": config["quiet"], "perDay": config["notices_per_day"], "skip": config["skip_folders"], "agents": agents.collect::<Vec<_>>(),

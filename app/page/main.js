@@ -45,13 +45,6 @@ board.changed = () => { drawDesk(); drawShelf(); };
 // MARK: the first time
 
 const page = make('main', 'first'), engines = new Engines();
-let isAsked = false;
-function tools() {
-  const wait = make('div', 'wait', make('span', 'spin'), make('span', '', '正在等待安装完成'));
-  wait.hidden = !isAsked;
-  const install = button(isAsked ? '再次安装' : '安装', () => { isAsked = true; invoke('install_tools'); tools(); }, 'key strong');
-  page.replaceChildren(make('div', 'sheet-page', make('h1', '', '需要 Apple 的命令行工具'), make('p', '', 'Later 依靠其中的 Python 运行。由 Apple 免费提供，安装需要几分钟，完成后会自动继续。'), make('div', 'foot', install, wait)));
-}
 function welcome() {
   const begin = button('开始', () => engines.use(engines.picked), 'key strong'), skip = button('暂不使用', () => engines.use('none'), 'key');
   begin.disabled = !engines.isComplete; begin.dataset.main = ''; skip.disabled = engines.isTrying;
@@ -69,7 +62,6 @@ function show() { const isFirst = !page.hidden; document.body.classList.toggle('
 let isDrawn = false;
 const drawn = () => { if (!isDrawn) { isDrawn = true; invoke('ready'); } };
 async function begin() {
-  while (!await invoke('has_tools_now')) { page.hidden = false; show(); if (!page.firstChild) tools(); drawn(); await new Promise(done => setTimeout(done, 2000)); }
   await engines.load(); page.hidden = !engines.isUnasked; show(); if (!page.hidden) welcome(); drawn();
 }
 

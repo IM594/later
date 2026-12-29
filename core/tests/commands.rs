@@ -1,52 +1,18 @@
 //! The command in a home folder of its own, without a model.
 use serde_json::{json, Value};
-use std::io::Write;
-use std::process::{Command, Stdio};
+use std::process::Command;
 
-struct Home {
-    _folder: tempfile::TempDir,
-    path: String,
-    root: String,
+mod home;
+use home::{home, Home};
+
+trait Adds {
+    fn add(&self, title: &str, more: &[&str]) -> Value;
 }
-fn home() -> Home {
-    let folder = tempfile::tempdir().unwrap();
-    let path = later_core::system::real(&folder.path().to_string_lossy());
-    let root = later_core::system::Computer::at(&path, Default::default()).root;
-    std::fs::create_dir_all(&root).unwrap();
-    Home { _folder: folder, path, root }
-}
-impl Home {
-    fn run(&self, words: &[&str], input: Value) -> (i32, String, String) {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_later-command"));
-        for name in ["CODEX_THREAD_ID", "CLAUDE_CODE_SESSION_ID", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME"] {
-            command.env_remove(name);
-        }
-        command.env("HOME", &self.path).env("USERPROFILE", &self.path).env("APPDATA", format!("{}/AppData/Roaming", self.path)).env("SHELL", "/usr/bin/true");
-        let mut child = command.args(words).current_dir(&self.path).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
-        let _ = child.stdin.take().unwrap().write_all(input.to_string().as_bytes());
-        let done = child.wait_with_output().unwrap();
-        (done.status.code().unwrap(), String::from_utf8(done.stdout).unwrap(), String::from_utf8(done.stderr).unwrap())
-    }
-    fn say(&self, words: &[&str]) -> String {
-        let (code, said, error) = self.run(words, Value::Null);
-        assert_eq!((code, error.as_str()), (0, ""), "{words:?}");
-        said
-    }
+impl Adds for Home {
     fn add(&self, title: &str, more: &[&str]) -> Value {
         let said = self.say(&[&["add", title, "--ask", "域名 31 号到期。续费吗？", "--stop", "没续", "--next", "续费", "--why", "会丢域名"], more].concat());
         assert!(said.starts_with("已收进面板：i"), "{said}");
         self.items().last().unwrap().clone()
-    }
-    fn kept(&self, name: &str) -> Value {
-        std::fs::read(format!("{}/{name}", self.root)).map_or(Value::Null, |text| serde_json::from_slice(&text).unwrap())
-    }
-    fn items(&self) -> Vec<Value> {
-        self.kept("items.json")["items"].as_array().unwrap().clone()
-    }
-    fn write(&self, place: &str, words: &str) {
-        let path = format!("{}/{place}", self.path);
-        std::fs::create_dir_all(std::path::Path::new(&path).parent().unwrap()).unwrap();
-        std::fs::write(path, words).unwrap();
     }
 }
 fn ahead(days: i64) -> String {

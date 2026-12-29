@@ -21,7 +21,6 @@ case "$RUNNER_OS" in
   Windows)
     root="$(cygpath "$APPDATA")/Later"; installed="$(cygpath "$LOCALAPPDATA")/Later"
     "$(ls ../target/release/bundle/nsis/*.exe)" //S
-    [ -f "$installed/python/python.exe" ] || { ls "$installed"; echo "later: no Python in the package" >&2; exit 1; }
     start() { "$installed/later.exe"; }
     look() { powershell -Command 'Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $s=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $b=New-Object System.Drawing.Bitmap $s.Width,$s.Height; [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save("'"$(cygpath -w "$out/$1.png")"'")'; }
     press() { powershell -Command 'Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait("'"$([ "$1" = Return ] && echo '{ENTER}' || echo '{RIGHT}')"'")'; } ;;

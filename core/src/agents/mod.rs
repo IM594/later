@@ -29,7 +29,7 @@ use rusqlite::{Connection, OpenFlags};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 use std::time::Duration;
 
 /// Conversations older than this are not copied out of an agent's own store.
@@ -193,10 +193,11 @@ pub struct Agents {
     pub chosen: Mutex<HashMap<String, Vec<String>>>,
     roots: Mutex<HashMap<&'static str, Arc<Vec<String>>>>,
     shell: Mutex<Option<Arc<HashMap<String, String>>>>,
+    keys: OnceLock<HashMap<String, String>>,
 }
 impl Agents {
     pub fn new(computer: Computer, chosen: HashMap<String, Vec<String>>) -> Agents {
-        Agents { computer, chosen: Mutex::new(chosen), roots: Mutex::default(), shell: Mutex::default() }
+        Agents { computer, chosen: Mutex::new(chosen), roots: Mutex::default(), shell: Mutex::default(), keys: OnceLock::new() }
     }
 
     /// Neither an app nor a scheduled job sees what the shell sets, so a login shell is asked once a day. Of keys only the names are kept.
@@ -232,6 +233,21 @@ impl Agents {
     }
     pub fn forget_roots(&self) {
         self.roots.lock().unwrap().clear();
+    }
+
+    /// Only what a command needs to reach its model, as the user's own terminal has it. Keys are asked for when they are used and never stored.
+    pub fn surroundings(&self) -> HashMap<String, String> {
+        let known = self.shell();
+        let mut found: HashMap<_, _> = known
+            .iter()
+            .filter(|(name, _)| PROXIES.contains(&name.as_str()) && !self.computer.variables.contains_key(*name))
+            .map(|(name, value)| (name.clone(), value.clone()))
+            .collect();
+        if let Some(names) = known.get("KEYS") {
+            let said = self.keys.get_or_init(|| self.computer.shell_said().unwrap_or_default());
+            found.extend(names.split_whitespace().filter_map(|name| Some((name.to_string(), said.get(name)?.clone()))));
+        }
+        found
     }
 
     fn setting(&self, name: &str) -> Option<String> {

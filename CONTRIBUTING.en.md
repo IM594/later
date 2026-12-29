@@ -61,10 +61,10 @@ type(scope): summary
 | scope | Covers |
 |---|---|
 | `app` | Interface, windows, notifications and tray icon: `app/` |
-| `core` | Collection, decisions and item data: `later` |
-| `agents` | Reading the conversations of each agent: `agents.py` |
-| `engines` | Calling AI services: `engines.py` |
-| `system` | Differences between systems: `system.py` |
+| `core` | Collection, decisions and item data: `core/` |
+| `agents` | Reading the conversations of each agent: `core/src/agents/` |
+| `engines` | Calling AI services: `core/src/engines/` |
+| `system` | Differences between systems: `core/src/system.rs` |
 | `skill` | The skill used by agents |
 | `release` | Signing, versions and publishing |
 | `docs` | Documentation |
@@ -78,35 +78,39 @@ Mark a breaking change with `!` before the colon and describe its effect in the 
 ## Architecture
 
 ```
-app/page  →  app/src  →  later  →  agents.py   reads conversations
-interface    app shell    core  →  engines.py  calls AI services
-                                   system.py   system differences, used by all three
+app/page  →  app/src  →  core
+interface    app shell    the later command
 ```
 
 | Location | Responsibility |
 |---|---|
 | `app/page/` | Interface. `board.js` handles item actions and order, `style.css` defines colours and sizes |
 | `app/src/` | Windows, tray icon, notifications and scheduling, built with Tauri |
-| `later` | Commands, automatic collection and item data. Python 3.9 standard library only |
-| `agents.py` | Where each agent keeps its conversations and in which format, one class per agent |
-| `engines.py` | How each AI service is called, one class per service |
-| `system.py` | Differences between macOS, Linux and Windows |
-| `core/` | The new core in Rust. It is replacing the Python files above and is not in use yet |
+| `core/src/main.rs` | The `later` command. The app, agents and schedulers read and write data through it |
+| `core/src/agents/` | Where each agent keeps its conversations and in which format, one file per format |
+| `core/src/engines/` | How each AI service is called, one file per service |
+| `core/src/collect/` | Automatic collection: finding items, checking unanswered conversations, recognizing what is done, writing prompts, sending notifications |
+| `core/src/items.rs` | What items consist of, how they change and their order |
+| `core/src/dates.rs` | Recognizing and showing dates |
+| `core/src/ask.rs` | The only way a question reaches a model. Writes the sending history |
+| `core/src/system.rs` | Differences between macOS, Linux and Windows |
+
+The core is packaged with the app as a program of its own, `later-command`, and works while the app is not running.
 
 Changes must follow these rules:
 
 1. **The interface does not access the network or modify item data directly.** Every change goes through the `later` command.
-2. **A new agent or AI service only adds its own class.** Do not add product-specific code to `later`. The existing Doubao code there is an exception that is due to be moved.
-3. **Every model request about items goes through `ask()` in `later`**, so that it appears in the sending history. The connection test when choosing an AI service is the exception. It only sends fixed text.
+2. **A new agent or AI service only adds its own file** and an entry in `ALL`. Do not add product-specific code elsewhere. Doubao keeps its conversations in the cloud; the code that fetches and clears them is in `core/src/doubao.rs`.
+3. **Every model request about items goes through `ask()` in `core/src/ask.rs`**, so that it appears in the sending history. The connection test when choosing an AI service is the exception. It only sends fixed text.
 4. **Text that looks like a key or token must be masked before it is stored or sent.**
 5. **Conversations of other apps are not modified or deleted.** Only content created by Later itself, and archiving the user has explicitly turned on, are allowed.
 6. **New versions must be able to read data from older versions.** Fields may be added. The meaning of existing fields must not change.
-7. **No new third-party dependencies.** Open a proposal first if one is necessary. The interface uses no framework, and the Python code uses the standard library only.
+7. **No new third-party dependencies.** Open a proposal first if one is necessary. The interface uses no framework.
 
 ## Adding an agent
 
-1. In `agents.py`, write a class modelled on one with a similar format. It states where conversations are kept and how to read roles, content and times. Add it to `AGENTS`.
-2. Add a made-up conversation in the real format to `check.py`.
+1. In `core/src/agents/`, write a file modelled on one with a similar format. It states where conversations are kept and how to read roles, content and times. Add it to `ALL` in `mod.rs`.
+2. Add a made-up conversation in the real format to `core/tests/conversations.rs`.
 3. Verify it with your own conversations on your computer. State the agent's version and the number of conversations in the pull request.
 4. Update the list of agents in both READMEs, and how it was verified in `docs/reference.md`.
 

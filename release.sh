@@ -33,6 +33,7 @@ notarize() {
 tar -xzf "$(find build/found/macos-26 -name Later.tar.gz)" -C build/disk
 find build/found -name '*.deb' -o -name '*.rpm' -o -name '*.exe' | while read -r package; do mv "$package" build/; done
 version="$(plutil -extract CFBundleShortVersionString raw build/disk/Later.app/Contents/Info.plist)"
+sign --options runtime build/disk/Later.app/Contents/MacOS/later-command
 sign --options runtime build/disk/Later.app
 # The app carries its own ticket too, so it opens without a network after it has been moved out of the image.
 ditto -c -k --keepParent build/disk/Later.app build/home/app.zip
