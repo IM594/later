@@ -23,7 +23,7 @@
 
 ```sh
 ./check.sh      # 运行全部测试，不读取个人数据，也不调用模型
-./build.sh      # 编译，安装包位于 app/target/release/bundle
+./build.sh      # 编译，安装包位于 target/release/bundle
 ./install.sh    # 编译并安装到本机，适用于 macOS、Debian 和 Ubuntu
 ```
 
@@ -91,6 +91,7 @@ app/page  →  app/src  →  later  →  agents.py   读取对话
 | `agents.py`  | 各 Agent 的对话位置和格式，每种 Agent 一个类               |
 | `engines.py` | 各 AI 服务的调用方式，每种服务一个类                        |
 | `system.py`  | macOS、Linux 和 Windows 的差异                   |
+| `core/`      | 以 Rust 编写的新核心，正在替换上述 Python 部分，尚未启用              |
 
 改动需遵守以下规则：
 

@@ -7,20 +7,20 @@ out="$PWD/../picture"; mkdir -p "$out"
 
 case "$RUNNER_OS" in
   macOS)
-    root="$HOME/Library/Application Support/later"; bundle=target/universal-apple-darwin/release/bundle/macos
+    root="$HOME/Library/Application Support/later"; bundle=../target/universal-apple-darwin/release/bundle/macos
     tar -czf "$bundle/Later.tar.gz" -C "$bundle" Later.app
     start() { "$bundle/Later.app/Contents/MacOS/later"; }
     look() { screencapture -x "$out/$1.png"; }
     press() { osascript -e "tell application \"System Events\" to key code $([ "$1" = Return ] && echo 36 || echo 124)"; } ;;
   Linux)
-    root="$HOME/.local/share/later"; sudo apt-get install -y -qq ./target/release/bundle/deb/*.deb
+    root="$HOME/.local/share/later"; sudo apt-get install -y -qq ../target/release/bundle/deb/*.deb
     export DISPLAY=:9; Xvfb :9 -screen 0 1280x900x24 & sleep 2; openbox & sleep 1
     start() { dbus-run-session -- later; }
     look() { import -window root "$out/$1.png"; }
     press() { xdotool key "$1"; } ;;
   Windows)
     root="$(cygpath "$APPDATA")/Later"; installed="$(cygpath "$LOCALAPPDATA")/Later"
-    "$(ls target/release/bundle/nsis/*.exe)" //S
+    "$(ls ../target/release/bundle/nsis/*.exe)" //S
     [ -f "$installed/python/python.exe" ] || { ls "$installed"; echo "later: no Python in the package" >&2; exit 1; }
     start() { "$installed/later.exe"; }
     look() { powershell -Command 'Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $s=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $b=New-Object System.Drawing.Bitmap $s.Width,$s.Height; [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save("'"$(cygpath -w "$out/$1.png")"'")'; }

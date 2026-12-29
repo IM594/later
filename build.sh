@@ -1,5 +1,5 @@
 #!/bin/bash
-# Usage: ./build.sh [more words for tauri build]. Builds Later for the system it runs on; the packages end up in app/target/release/bundle.
+# Usage: ./build.sh [more words for tauri build]. Builds Later for the system it runs on; the packages end up in target/release/bundle.
 set -euo pipefail
 cd "$(dirname "$0")/app"
 # Windows has no Python of its own, so one goes into the package.
