@@ -27,7 +27,7 @@ Download a package from [Releases](https://github.com/IM594/later/releases/lates
 
 | System | Package | How to install |
 |---|---|---|
-| macOS 14 or later | `.dmg` | Drag Later into the Applications folder. On first launch, the app checks for Apple's command line tools and guides you through installing them |
+| macOS 14 or later | `.dmg` | Drag Later into the Applications folder |
 | Ubuntu 22.04, Debian 12 or later | `.deb` | `sudo apt install ./Later_*.deb` |
 | Fedora | `.rpm` | `sudo dnf install ./Later-*.rpm` |
 | Windows 10, 11 | `.exe` | Run the installer. If Windows reports an unknown publisher, choose "More info", then "Run anyway" |

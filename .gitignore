@@ -3,4 +3,4 @@ build/
 __pycache__/
 target/
 app/gen/
-app/python/
+app/command/

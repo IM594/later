@@ -15,7 +15,7 @@
 | `later folder <agent> <文件夹>` | 为 Agent 增加读取的文件夹 |
 | `later sent [编号]` | 查看最近 7 天发送给模型的内容 |
 | `later link on`、`later link off` | 安装或移除命令和 skill |
-| `later archive <会话 id>` | 归档豆包会话 |
+| `later archive <会话 id>` | 归档豆包会话，支持 macOS 和 Linux |
 
 应用运行时每 15 分钟自动收集一次。如需使用 cron 等工具统一调度，可设置为每 10 分钟运行 `~/.local/bin/later collect`，应用检测到近期已收集时不会重复执行。
 
@@ -54,23 +54,6 @@
 | `archive_doubao` | 自动归档豆包定时任务的会话 |
 
 通过 `CODEX_HOME`、`CLAUDE_CONFIG_DIR` 等环境变量更改的位置会自动识别。
-
-## 自定义 Agent
-
-在数据文件夹中创建 `own.py`，即可在不修改 Later 的情况下支持其他 Agent。写法与 `agents.py` 中的类相同，并需加入列表：
-
-```python
-class Mine(Agent):
-    key, name = 'mine', '我的 Agent'
-    patterns, identifier = ('talks/*.jsonl',), r'/([^/]+)\.jsonl$'
-    def homes(self): return [HOME + '/.mine']
-    def said(self, path, entries):
-        for entry in entries: yield entry['role'], entry['text'], entry['at'], entry['folder']
-
-AGENTS.append(Mine()); BY_KEY['mine'] = AGENTS[-1]; NAMES['mine'] = AGENTS[-1].name
-```
-
-该文件会作为程序执行，请勿放入来源不明的内容。
 
 ## Agent 验证情况
 

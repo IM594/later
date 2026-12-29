@@ -22,6 +22,36 @@ pub struct Conversation {
     pub messages: Vec<Message>,
     pub folder: String,
 }
+impl Conversation {
+    /// Adds what lies between two positions of the file.
+    fn hear(&mut self, agents: &Agents, path: &str, start: u64, end: u64) -> Result<()> {
+        let agent = agents.owner(path).ok_or_else(|| format!("later: no agent keeps {path}"))?;
+        for said in agent.said(agents, path, lines_between(path, start, end)?)? {
+            if self.folder.is_empty() {
+                self.folder = said.folder;
+            }
+            let text = pattern!("(?s)<system-reminder>.*?</system-reminder>").replace_all(&said.text, "");
+            let text = strip(&text);
+            if said.role.is_empty() || text.is_empty() {
+                continue;
+            }
+            let mut role = said.role;
+            if role == "user" {
+                if text.starts_with("This session is being continued") {
+                    role = "summary".into();
+                } else if text.starts_with("<session-message") && first(text, 400).contains("initiator=\"agent\"") {
+                    role = "agent".into();
+                } else if pattern!(r"^\s*(<(task-notification|session-message|local-command|command-|system-reminder|handover)|# AGENTS\.md|Caveat:)")
+                    .is_match(text)
+                {
+                    continue;
+                }
+            }
+            self.messages.push(Message { role, text: hide(text), at: said.at });
+        }
+        Ok(())
+    }
+}
 struct Kept {
     /// Which file it was, how long and when it was changed.
     stamp: (u64, u64, i64),
@@ -131,6 +161,12 @@ impl Conversations {
         self.with(|store| store.execute_batch("vacuum; pragma wal_checkpoint(truncate)"));
     }
 
+    /// Reads the whole of a conversation without keeping it.
+    pub fn read_once(agents: &Agents, path: &str) -> Result<Conversation> {
+        let mut conversation = Conversation::default();
+        conversation.hear(agents, path, 0, std::fs::metadata(path)?.len())?;
+        Ok(conversation)
+    }
     pub fn read(&self, agents: &Agents, path: &str) -> Result<Arc<Conversation>> {
         let about = std::fs::metadata(path)?;
         #[cfg(unix)]
@@ -147,30 +183,7 @@ impl Conversations {
                 (start, conversation) = (kept.stamp.1, kept.conversation);
             }
         }
-        let agent = agents.owner(path).ok_or_else(|| format!("later: no agent keeps {path}"))?;
-        for said in agent.said(agents, path, lines_between(path, start, about.len())?)? {
-            if conversation.folder.is_empty() {
-                conversation.folder = said.folder;
-            }
-            let text = pattern!("(?s)<system-reminder>.*?</system-reminder>").replace_all(&said.text, "");
-            let text = strip(&text);
-            if said.role.is_empty() || text.is_empty() {
-                continue;
-            }
-            let mut role = said.role;
-            if role == "user" {
-                if text.starts_with("This session is being continued") {
-                    role = "summary".into();
-                } else if text.starts_with("<session-message") && first(text, 400).contains("initiator=\"agent\"") {
-                    role = "agent".into();
-                } else if pattern!(r"^\s*(<(task-notification|session-message|local-command|command-|system-reminder|handover)|# AGENTS\.md|Caveat:)")
-                    .is_match(text)
-                {
-                    continue;
-                }
-            }
-            conversation.messages.push(Message { role, text: hide(text), at: said.at });
-        }
+        conversation.hear(agents, path, start, about.len())?;
         // The folder can turn up later in another file.
         if conversation.folder.is_empty() {
             return Ok(Arc::new(conversation));

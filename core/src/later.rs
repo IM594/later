@@ -6,15 +6,20 @@ use crate::system::{make_private_folder, usual_places, Computer};
 use crate::text::{first, json, read};
 use crate::{dates, Result};
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::fs::{File, OpenOptions};
 use std::io::Write;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 pub struct Later {
     pub agents: Agents,
     pub talks: Conversations,
     pub config: Config,
+    /// When a collection has to be over, so that a scheduler never has to break it off; what is left waits for the next one.
+    pub end: Mutex<Option<Instant>>,
+    /// How the last question went: nothing before the first, otherwise what stood in its way, or an empty text.
+    pub trouble: Mutex<Option<&'static str>>,
 }
 
 fn log(root: &str, entry: Value) {
@@ -33,7 +38,13 @@ impl Later {
             &format!("{root}/conversations.db"),
             Box::new(move |error| log(&root, json!({ "kind": "failure", "error": first(error, 300) }))),
         );
-        Ok(Later { agents, talks, config })
+        Ok(Later { agents, talks, config, end: Mutex::default(), trouble: Mutex::default() })
+    }
+    pub fn left(&self) -> Duration {
+        self.end.lock().unwrap().map_or(Duration::from_secs(3600), |end| end.saturating_duration_since(Instant::now()))
+    }
+    pub fn within(&self, limit: Duration) -> Duration {
+        limit.min(self.left()).max(Duration::from_secs(1))
     }
     /// Neither an app nor a scheduled job has the folders in which the user's commands are.
     pub fn search_path(&self) -> String {
@@ -79,7 +90,7 @@ impl Later {
         ALL.into_iter().filter(|agent| !skipped.iter().any(|key| key == agent.about().key)).collect()
     }
     /// The file of every conversation by the agent's key and the conversation's name.
-    pub fn files(&self, agents: &[&dyn Agent]) -> HashMap<String, String> {
+    pub fn files(&self, agents: &[&dyn Agent]) -> BTreeMap<String, String> {
         agents.iter().flat_map(|agent| self.agents.files(*agent).into_iter().map(|(name, path)| (format!("{}:{name}", agent.about().key), path))).collect()
     }
     pub fn read(&self, path: &str) -> Result<Arc<crate::conversations::Conversation>> {

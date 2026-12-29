@@ -9,7 +9,7 @@ use crate::text::{clip, clock, first, hide, json, Json};
 use crate::{pattern, Result};
 use serde_json::{json, Value};
 use sha1::{Digest, Sha1};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
 /// The words of a text, for telling what is about the same thing: Latin ones whole, Chinese ones in pairs of signs.
@@ -44,7 +44,7 @@ fn origin(later: &Later, key: &str, path: &str) -> Result<Origin> {
 }
 
 /// Notes at an item which conversation it comes from and which words its date.
-pub fn trace(later: &Later, item: &mut Value, files: &HashMap<String, String>) {
+pub fn trace(later: &Later, item: &mut Value, files: &BTreeMap<String, String>) {
     let Some(path) = files.get(item.text("key")) else { return };
     if item.get("said_date").is_none() {
         match later.read(path) {

@@ -11,9 +11,8 @@
     "active": true, "targets": ["app", "deb", "rpm", "nsis"], "category": "Productivity", "copyright": "Copyright © 2026 Zhaohao Lu. MIT License.", "license": "MIT", "licenseFile": "../LICENSE", "homepage": "https://github.com/IM594/later",
     "shortDescription": "One thing at a time out of your conversations with AI agents",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
-    "resources": { "../later": "later", "../agents.py": "agents.py", "../engines.py": "engines.py", "../system.py": "system.py", "../skill/SKILL.md": "skill/SKILL.md", "../LICENSE": "LICENSE" },
+    "resources": { "../skill/SKILL.md": "skill/SKILL.md", "../LICENSE": "LICENSE" },
     "macOS": { "minimumSystemVersion": "14.0", "infoPlist": "Info.plist", "signingIdentity": "-" },
-    "linux": { "deb": { "depends": ["python3"] }, "rpm": { "depends": ["python3"] } },
     "windows": { "nsis": { "installMode": "currentUser", "languages": ["SimpChinese", "English"] } }
   }
 }

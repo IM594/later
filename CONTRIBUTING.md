@@ -61,10 +61,10 @@ type(scope): summary
 | scope     | 范围                          |
 | --------- | --------------------------- |
 | `app`     | 界面、窗口、通知和托盘，即 `app/`        |
-| `core`    | 收集、判断和待办数据，即 `later`        |
-| `agents`  | 读取各 Agent 的对话，即 `agents.py` |
-| `engines` | 调用 AI 服务，即 `engines.py`     |
-| `system`  | 系统差异，即 `system.py`          |
+| `core`    | 收集、判断和待办数据，即 `core/`        |
+| `agents`  | 读取各 Agent 的对话，即 `core/src/agents/` |
+| `engines` | 调用 AI 服务，即 `core/src/engines/`     |
+| `system`  | 系统差异，即 `core/src/system.rs`          |
 | `skill`   | 供 Agent 使用的 skill           |
 | `release` | 签名、版本和发布                    |
 | `docs`    | 文档                          |
@@ -78,35 +78,39 @@ type(scope): summary
 ## 架构
 
 ```
-app/page  →  app/src  →  later  →  agents.py   读取对话
-  界面        应用外壳     核心   →  engines.py  调用 AI 服务
-                                    system.py   系统差异，供以上三者使用
+app/page  →  app/src  →  core
+  界面        应用外壳     核心，即 later 命令
 ```
 
-| 位置           | 职责                                          |
-| ------------ | ------------------------------------------- |
-| `app/page/`  | 界面。`board.js` 处理事项操作和排序，`style.css` 定义颜色和尺寸 |
-| `app/src/`   | 窗口、托盘、通知和定时任务，基于 Tauri                      |
-| `later`      | 命令、自动收集和待办数据，仅使用 Python 3.9 标准库             |
-| `agents.py`  | 各 Agent 的对话位置和格式，每种 Agent 一个类               |
-| `engines.py` | 各 AI 服务的调用方式，每种服务一个类                        |
-| `system.py`  | macOS、Linux 和 Windows 的差异                   |
-| `core/`      | 以 Rust 编写的新核心，正在替换上述 Python 部分，尚未启用              |
+| 位置                   | 职责                                                          |
+| -------------------- | ----------------------------------------------------------- |
+| `app/page/`          | 界面。`board.js` 处理事项操作和排序，`style.css` 定义颜色和尺寸                 |
+| `app/src/`           | 窗口、托盘、通知和定时任务，基于 Tauri                                      |
+| `core/src/main.rs`   | `later` 命令。应用、Agent 和定时工具均通过它读写数据                            |
+| `core/src/agents/`   | 各 Agent 的对话位置和格式，每种格式一个文件                                   |
+| `core/src/engines/`  | 各 AI 服务的调用方式，每种服务一个文件                                       |
+| `core/src/collect/`  | 自动收集：识别待办、检查未回复的对话、核对完成情况、撰写 prompt、发送通知                    |
+| `core/src/items.rs`  | 待办数据的内容、变更和排序                                               |
+| `core/src/dates.rs`  | 日期的识别和显示                                                    |
+| `core/src/ask.rs`    | 向模型提问的唯一入口，写入发送记录                                           |
+| `core/src/system.rs` | macOS、Linux 和 Windows 的差异                                    |
+
+核心以独立程序 `later-command` 随应用打包，应用未启动时同样可用。
 
 改动需遵守以下规则：
 
 1. **界面不访问网络，也不直接修改待办数据。** 所有修改通过 `later` 命令完成。
-2. **新增 Agent 或 AI 服务时，只增加对应的类**，不在 `later` 中加入针对特定产品的代码。现有的豆包相关代码属于待迁移的例外。
-3. **待办相关的模型请求统一经过 `later` 中的 `ask()`**，确保写入发送记录。选择 AI 服务时的连接测试除外，它只发送固定文字。
+2. **新增 Agent 或 AI 服务时，只增加对应的文件**，并加入 `ALL`，不在其他位置加入针对特定产品的代码。豆包的对话保存在云端，读取和清理的代码位于 `core/src/doubao.rs`。
+3. **待办相关的模型请求统一经过 `core/src/ask.rs` 中的 `ask()`**，确保写入发送记录。选择 AI 服务时的连接测试除外，它只发送固定文字。
 4. **疑似密钥的内容必须在保存和发送前遮盖。**
 5. **不修改或删除其他应用的对话。** 仅可清理 Later 自身产生的内容，以及用户明确开启的归档。
 6. **新版本必须能读取旧版本的数据。** 可以增加字段，不得改变已有字段的含义。
-7. **不新增第三方依赖**，确有必要时先提交功能建议。界面不使用框架，Python 部分仅使用标准库。
+7. **不新增第三方依赖**，确有必要时先提交功能建议。界面不使用框架。
 
 ## 新增 Agent
 
-1. 在 `agents.py` 中参照格式相近的类编写新类，说明对话位置，以及角色、内容和时间的读取方式，并加入 `AGENTS`。
-2. 在 `check.py` 中添加一段虚构对话，格式与实际一致。
+1. 在 `core/src/agents/` 中参照格式相近的文件编写，说明对话位置，以及角色、内容和时间的读取方式，并加入 `mod.rs` 的 `ALL`。
+2. 在 `core/tests/conversations.rs` 中添加一段虚构对话，格式与实际一致。
 3. 使用自己的真实对话在本机验证，并在 PR 中注明 Agent 版本和验证的对话数量。
 4. 更新中英文 README 中的 Agent 列表，以及 `docs/reference.md` 中的验证情况。
 

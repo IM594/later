@@ -152,6 +152,31 @@ pub fn run(command: &mut Command, input: &str, limit: Duration) -> Result<Output
     }
 }
 
+pub fn this_program() -> Result<String> {
+    Ok(real(&std::env::current_exe()?.to_string_lossy()))
+}
+/// Starts this program once more, to go on after this one has ended.
+pub fn go_on(words: &[&str]) -> Result<()> {
+    leave_running(&this_program()?, words)
+}
+/// Starts a program that goes on after this one has ended.
+fn leave_running(program: &str, words: &[&str]) -> Result<()> {
+    let mut command = Command::new(program);
+    command.args(words).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    #[cfg(unix)]
+    unsafe {
+        std::os::unix::process::CommandExt::pre_exec(&mut command, || {
+            libc::setsid();
+            Ok(())
+        });
+    }
+    // Without a window, and in a group of its own.
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0000_0208);
+    command.spawn()?;
+    Ok(())
+}
+
 /// Whose computer this is: where they and their apps keep things, and what the environment says.
 pub struct Computer {
     pub home: String,

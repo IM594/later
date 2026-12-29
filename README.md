@@ -27,7 +27,7 @@ Later 从对话中识别这些事项，在合适的时间逐件提醒。需要 A
 
 | 系统 | 安装包 | 安装方法 |
 |---|---|---|
-| macOS 14 及以上 | `.dmg` | 将 Later 拖入“应用程序”文件夹。首次启动时，应用会检查并引导安装 Apple 命令行工具 |
+| macOS 14 及以上 | `.dmg` | 将 Later 拖入“应用程序”文件夹 |
 | Ubuntu 22.04、Debian 12 及以上 | `.deb` | `sudo apt install ./Later_*.deb` |
 | Fedora | `.rpm` | `sudo dnf install ./Later-*.rpm` |
 | Windows 10、11 | `.exe` | 运行安装程序。系统显示“未知发布者”时，依次选择“更多信息”“仍要运行” |
