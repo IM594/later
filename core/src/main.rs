@@ -1,7 +1,7 @@
 //! The `later` command, for the app, for agents and for any scheduler.
 use clap::{Args, Parser, Subcommand};
 use later_core::agents::{by_key, ALL};
-use later_core::collect::{collect, write_briefs};
+use later_core::collect::{collect, try_out, write_briefs};
 use later_core::dates::shown;
 use later_core::items::{self, by_id, entries, finish, insert, is_open, list, patch, refresh, refuse, replaceable};
 use later_core::judge::judge;
@@ -63,6 +63,10 @@ enum Command {
     Clear,
     /// choose who judges, JSON on stdin
     Use,
+    /// print the models to choose from
+    Models,
+    /// try both models on a made-up conversation
+    Try,
     /// save quiet hours and skipped folders, JSON on stdin
     Prefer,
     /// cross off what the computer can see is done
@@ -188,6 +192,8 @@ fn run(later: &Later, command: Command) -> Result<ExitCode> {
                 return Ok(ExitCode::FAILURE);
             }
         }
+        Command::Models => println!("{}", json(&later.engine().map_or(Ok(Value::Null), |engine| engines::models(later, engine))?)),
+        Command::Try => println!("{}", json(&try_out(later)?)),
         Command::Tell => {
             let request = asked()?;
             let done = tell(later, request.text("id"), request.text("text"))?;
@@ -356,7 +362,16 @@ fn use_engine(later: &Later, request: &Value) -> Result<Option<&'static str>> {
         if secret.is_empty() && is_same_place {
             secret = engines::saved_key(later);
         }
-        config["api"] = json!({ "address": address, "model": request.text("model").trim(), "key": secret });
+        ["finder", "judge", "listener"].into_iter().for_each(|name| config[name] = Value::Null);
+        config["api"] = json!({ "address": address, "model": request.text("model").trim(), "judge": request.text("judge").trim(), "key": secret });
+    } else {
+        // One that is not named goes back to the usual one, and the usual one is not written down, so that it can change with Later.
+        for (part, name) in ["finder", "judge", "listener"].into_iter().enumerate() {
+            let is_kept = request.get(name).is_none() && key == later.config.engine();
+            if !is_kept {
+                config[name] = request.get(name).filter(|model| model.as_str() != Some(engine.about().models[part])).cloned().unwrap_or_default();
+            }
+        }
     }
     let mut config = match engines::attempt(later, engine, &config) {
         Ok(config) => config,
@@ -365,10 +380,7 @@ fn use_engine(later: &Later, request: &Value) -> Result<Option<&'static str>> {
             return Ok(Some(engines::why(&*error)));
         }
     };
-    let mut change = json!({ "engine": key });
-    if key != later.config.engine() {
-        change = json!({ "engine": key, "finder": null, "judge": null, "listener": null });
-    }
+    let mut change = json!({ "engine": key, "finder": config["finder"], "judge": config["judge"], "listener": config["listener"] });
     if key == "api" {
         write_private(&later.path("api-key"), config["api"].text("key"))?;
         items::drop(&mut config["api"], "key");
@@ -422,7 +434,7 @@ fn settings(later: &Later) -> Result<Value> {
         .map(|engine| json!({ "key": engine.about().key, "name": engine.about().name }));
     let has_key = !engines::saved_key(later).is_empty();
     Ok(json!({
-        "engine": config["engine"], "here": engines.collect::<Vec<_>>(), "linked": is_linked(later, &Package::this()?), "address": config["api"].text("address"), "model": config["api"].text("model"),
+        "engine": config["engine"], "here": engines.collect::<Vec<_>>(), "linked": is_linked(later, &Package::this()?), "address": config["api"].text("address"), "model": config["api"].text("model"), "judge": config["api"].text("judge"),
         "hasKey": has_key, "quiet": config["quiet"], "perDay": config["notices_per_day"], "skip": config["skip_folders"], "agents": agents.collect::<Vec<_>>(),
     }))
 }

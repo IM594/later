@@ -20,6 +20,7 @@ struct Script {
 }
 #[derive(Clone)]
 struct Heard {
+    model: String,
     key: Option<String>,
     text: String,
 }
@@ -100,11 +101,11 @@ fn answer(mut stream: TcpStream, script: &Mutex<Script>) {
         script.followed.clone()
     } else if text.contains("\"add\"") {
         let add = json!({ "title": "发周报", "ask": "周报写好了。发吗？", "yes": null, "stop": "写好了", "next": "发周报", "kind": "do", "why": "会晚", "quote": "周报我写好了", "due": null, "when": null, "reply": null });
-        json!({ "add": if text.contains("周报我写好了") { json!([add]) } else { json!([]) }, "done": [], "fired": [] })
+        json!({ "add": if text.contains("周报我写好了") || text.contains("报销单填好了") { json!([add]) } else { json!([]) }, "done": [], "fired": [] })
     } else {
         json!({ "state": "none", "title": null, "stop": null, "ask": null, "yes": null, "reply": null, "loss": null, "due": null, "words": [], "quote": null, "settled": false })
     };
-    script.heard.push(Heard { key: header("authorization"), text });
+    script.heard.push(Heard { model: asked["model"].as_str().unwrap().to_string(), key: header("authorization"), text });
     let said = if status == 200 {
         json!({ "choices": [{ "message": { "content": format!("<think>{{想}}</think>```json\n{said}\n```") } }] })
     } else {
@@ -206,7 +207,7 @@ fn an_engine_is_taken_once_it_answers() {
     assert_eq!(home.kept("config.json"), set, "nothing is saved until it works");
     model.set(|script| script.status = 200);
     assert_eq!(choose(&model.address, "k-1"), (0, String::new(), String::new()));
-    assert_eq!(home.kept("config.json")["api"], json!({ "address": format!("http://{}/v1/chat/completions", model.address), "model": "m" }));
+    assert_eq!(home.kept("config.json")["api"], json!({ "address": format!("http://{}/v1/chat/completions", model.address), "model": "m", "judge": "" }));
     let key = format!("{}/api-key", home.root);
     assert_eq!(std::fs::read_to_string(&key).unwrap(), "k-1");
     #[cfg(unix)]
@@ -219,6 +220,31 @@ fn an_engine_is_taken_once_it_answers() {
     model.forget();
     choose(&model.address.replace("127.0.0.1", "localhost"), "");
     assert!(!model.heard().is_empty() && model.heard().iter().all(|heard| heard.key.is_none()), "but never at another address");
+}
+
+#[test]
+fn what_finds_and_what_decides_can_differ() {
+    let (home, model) = started();
+    let choose = |judge: &str| home.run(&["use"], json!({ "engine": "api", "address": model.address, "model": "small", "judge": judge }));
+    let asked = || model.heard().into_iter().map(|heard| heard.model).collect::<std::collections::BTreeSet<_>>();
+    model.forget();
+    assert_eq!(choose("large").0, 0);
+    assert_eq!(asked(), ["large".to_string(), "small".to_string()].into(), "both have to answer");
+    model.forget();
+    let tried = || serde_json::from_str::<Value>(&home.say(&["try"])).unwrap();
+    assert_eq!(tried(), json!({ "finder": null, "judge": null }));
+    let by = |what: &str| model.heard().into_iter().find(|heard| heard.text.contains(what)).unwrap().model;
+    assert_eq!((by("\"add\""), by("\"verdicts\"")), ("small".to_string(), "large".to_string()));
+    model.set(|script| script.verdict = json!({ "keep": false }));
+    assert_eq!(tried(), json!({ "finder": null, "judge": "refused" }));
+    model.set(|script| script.status = 401);
+    assert_eq!(tried(), json!({ "finder": "key", "judge": "key" }));
+    assert_eq!(home.kept("items.json")["items"], json!([]), "a trial leaves no item behind");
+    model.set(|script| script.status = 200);
+    choose("");
+    model.forget();
+    tried();
+    assert_eq!(asked(), ["small".to_string()].into(), "one model does it all when no other is named");
 }
 
 #[test]
@@ -473,6 +499,34 @@ mod commands_as_engines {
     }
 
     #[test]
+    fn a_model_is_chosen_from_those_there_are() {
+        let home = watched_home();
+        let model = |id: &str, name: &str, effort: &str| json!({ "id": id, "name": name, "default_effort": effort });
+        let models = [model("person-deepseek-v4-1-flash-261017", "D", "high"), model("person-qwen4-max", "Q", "high"), model("new", "N", "low")];
+        home.write("models", &json!({ "result": { "models": models } }).to_string());
+        home.write("said", &json!({ "session_id": "1", "result": { "content": "{\"word\": \"好\"}" } }).to_string());
+        home.play("doubao", "case \"$1\" in model) cat \"$HOME/models\";; delete) ;; *) case \"$4\" in gone) echo '{\"is_error\":true,\"errors\":[\"不支持此模型\"],\"error\":{\"code\":\"invalid_arguments\"}}'; exit 1;; busy) echo '{\"is_error\":true,\"error\":{\"code\":\"capacity_exceeded\"}}'; exit 1;; esac; cat \"$HOME/said\";; esac");
+        assert_eq!(choose(&home, "doubao"), (0, String::new()));
+        let listed = |part: &str| {
+            let all: Value = serde_json::from_str(&home.say(&["models"])).unwrap();
+            let line = |one: &Value| format!("{} {} {}", one["key"].as_str().unwrap(), one["isUsual"], one["isChosen"]);
+            all[part].as_array().unwrap().iter().map(line).collect::<Vec<_>>()
+        };
+        assert_eq!(listed("judge"), ["person-deepseek-v4-1-flash-261017@high false false", "person-qwen4-max@low true true", "new@low false false"]);
+        let usual = "person-deepseek-v4-1-flash-261017@medium";
+        assert_eq!(home.run(&["use"], json!({ "engine": "doubao", "finder": usual, "judge": "new@low" })).0, 0);
+        assert_eq!((&home.kept("config.json")["finder"], &home.kept("config.json")["judge"]), (&Value::Null, &json!("new@low")));
+        assert_eq!(listed("judge")[1..], ["person-qwen4-max@low true false", "new@low false true"]);
+        assert_eq!(home.run(&["use"], json!({ "engine": "doubao", "finder": usual, "judge": "gone@low" })).1, "model");
+        assert_eq!(home.run(&["use"], json!({ "engine": "doubao", "judge": "busy@low" })).1, "busy");
+        assert_eq!(home.kept("config.json")["judge"], "new@low", "one that does not answer is not kept");
+        home.play("claude", "echo '[{\"is_error\":false,\"structured_output\":{\"word\":\"好\"}}]'");
+        assert_eq!(choose(&home, "claude"), (0, String::new()));
+        assert_eq!(home.kept("config.json")["judge"], Value::Null, "another service begins with its own");
+        assert_eq!(listed("finder"), ["haiku true true", "sonnet false false", "opus false false"]);
+    }
+
+    #[test]
     fn codex_answers_in_a_file() {
         let home = watched_home();
         home.play("codex", "echo '{\"type\":\"turn.failed\",\"error\":\"usage limit\"}'");
@@ -498,7 +552,7 @@ mod commands_as_engines {
             }
             std::thread::sleep(std::time::Duration::from_millis(50));
         }
-        assert!(is_clear() && std::fs::read_to_string(format!("{}/deleted", home.path)).unwrap() == "123\n");
+        assert!(is_clear() && std::fs::read_to_string(format!("{}/deleted", home.path)).unwrap() == "123\n123\n");
     }
 
     #[test]

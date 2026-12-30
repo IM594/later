@@ -43,6 +43,8 @@ On first launch, choose the AI service that analyses your conversations. Later s
 | Claude Code, Codex | Uses your existing account and its quota |
 | Doubao | Uses your existing account and its quota. Requires the `doubao` command |
 | Custom API | Any service with an OpenAI-compatible chat API, including local models such as Ollama. Cloud services are billed by their provider |
+
+Two models can be chosen separately in the settings: one finds items in conversations, the other screens them, writes prompts and recognizes what is done. For Codex, the reasoning effort is chosen instead. The model test checks both on a sample conversation.
 | None | Does not read conversations. Only receives items added by agents |
 
 ## Privacy and data

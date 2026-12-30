@@ -5,6 +5,7 @@ mod follow;
 mod left;
 mod mentions;
 mod notices;
+mod trial;
 
 use crate::agents::by_key;
 use crate::config::write;
@@ -28,6 +29,7 @@ use std::time::{Duration, Instant};
 
 pub use briefs::write_briefs;
 pub use mentions::{everything_said, mentions};
+pub use trial::try_out;
 
 /// A conversation is looked at once it has been quiet for this long.
 const IDLE: f64 = 30.0 * 60.0;

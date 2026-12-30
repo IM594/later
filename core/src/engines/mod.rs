@@ -32,7 +32,54 @@ pub trait Engine: Sync {
     fn is_here(&self) -> bool {
         which(self.about().command).is_some()
     }
+    /// What can be chosen from, as keys and names; empty where the user names the model.
+    fn choices(&self, later: &Later) -> Result<Vec<(String, String)>>;
     fn ask(&self, later: &Later, question: &Question) -> Result<Value>;
+}
+fn named(choices: &[(&str, &str)]) -> Vec<(String, String)> {
+    choices.iter().map(|(key, name)| (key.to_string(), name.to_string())).collect()
+}
+/// The model that looks through conversations, decides or listens, whether the user has set it or not.
+pub fn model<'a>(engine: &dyn Engine, config: &'a Value, part: usize) -> &'a str {
+    let api = &config["api"];
+    let set = match (engine.about().key, part) {
+        ("api", 1) => api.either(["judge", "model"]),
+        ("api", _) => api.text("model"),
+        _ => config.text(["finder", "judge", "listener"][part]),
+    };
+    if set.is_empty() {
+        engine.about().models[part]
+    } else {
+        set
+    }
+}
+/// What finds and what decides can be chosen from: the usual one is marked, and one set by hand is always among them.
+pub fn models(later: &Later, engine: &dyn Engine) -> Result<Value> {
+    let (choices, id) = (engine.choices(later)?, |key: &str| key.split('@').next().unwrap_or_default().to_string());
+    let of = |part: usize| {
+        let (chosen, usual) = (model(engine, &later.config.0, part), engine.about().models[part]);
+        let mut all: Vec<_> = choices
+            .iter()
+            .map(|(key, name)| {
+                (
+                    if id(key) == id(chosen) {
+                        chosen.to_string()
+                    } else if id(key) == id(usual) {
+                        usual.to_string()
+                    } else {
+                        key.clone()
+                    },
+                    name.clone(),
+                )
+            })
+            .collect();
+        if !all.is_empty() && !all.iter().any(|(key, _)| key == chosen) {
+            all.push((chosen.to_string(), id(chosen)));
+        }
+        let entries = all.into_iter().map(|(key, name)| json!({ "isUsual": id(&key) == id(usual), "isChosen": key == chosen, "key": key, "name": name }));
+        entries.collect::<Vec<_>>()
+    };
+    Ok(json!({ "finder": of(0), "judge": of(1) }))
 }
 pub struct Question<'a> {
     pub model: &'a str,
@@ -43,7 +90,7 @@ pub struct Question<'a> {
     pub config: &'a Value,
 }
 
-/// `why` is one of login, quota, model, key, address, missing, format or other, so that the user is told what to do about it.
+/// `why` is one of login, quota, busy, model, key, address, missing, format or other, so that the user is told what to do about it.
 #[derive(Debug)]
 pub struct Trouble {
     pub why: &'static str,
@@ -55,10 +102,11 @@ impl Trouble {
     }
     /// Told by what a command says when it fails.
     pub fn told_by(words: &str) -> Trouble {
-        const SIGNS: [(&str, &[&str]); 3] = [
+        const SIGNS: [(&str, &[&str]); 4] = [
+            ("busy", &["capacity_exceeded", "overloaded"]),
             ("quota", &["usage limit", "rate limit", "rate_limit", "quota", "insufficient", "credit balance", "too many requests", "429", "额度", "余额"]),
             ("login", &["/login", "not logged in", "log in", "login", "unauthorized", "401", "authentication", "oauth", "invalid api key", "未登录", "登录"]),
-            ("model", &["model_not_found", "not supported", "does not exist", "model not found", "no access to model"]),
+            ("model", &["model_not_found", "not supported", "does not exist", "model not found", "no access to model", "不支持此模型"]),
         ];
         let low = words.to_lowercase();
         let why = SIGNS.iter().find(|(_, signs)| signs.iter().any(|sign| low.contains(sign))).map_or("other", |(why, _)| why);
@@ -130,7 +178,7 @@ fn output(done: &Output) -> (String, String) {
     (String::from_utf8_lossy(&done.stdout).into_owned(), String::from_utf8_lossy(&done.stderr).into_owned())
 }
 
-/// One short question; only an engine that answers it is taken. Gives back what is to be saved.
+/// One short question to each of the two models; only an engine that answers is taken. Gives back what is to be saved.
 pub fn attempt(later: &Later, engine: &dyn Engine, config: &Value) -> Result<Value> {
     let schema = json!({ "type": "object", "required": ["word"], "properties": { "word": { "type": "string" } } });
     if !engine.is_here() {
@@ -144,8 +192,9 @@ pub fn attempt(later: &Later, engine: &dyn Engine, config: &Value) -> Result<Val
         if is_api {
             config["api"]["address"] = place.into();
         }
-        let model = if is_api { config["api"].text("model").to_string() } else { engine.about().models[0].to_string() };
-        match engine.ask(later, &Question { model: &model, system: "照要求回答。", text: "word 填“好”。", schema: &schema, config: &config }) {
+        let (finder, judge) = (model(engine, &config, 0), model(engine, &config, 1));
+        let ask = |model: &str| engine.ask(later, &Question { model, system: "照要求回答。", text: "word 填“好”。", schema: &schema, config: &config });
+        match ask(finder).and_then(|answer| if judge == finder { Ok(answer) } else { ask(judge) }) {
             Ok(_) => return Ok(config),
             Err(error) if why(&*error) == "address" => last = Trouble::new("address", &error.to_string()),
             Err(error) => return Err(if error.is::<Trouble>() { error } else { Trouble::new("other", &error.to_string()).into() }),
