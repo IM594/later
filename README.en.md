@@ -43,9 +43,9 @@ On first launch, choose the AI service that analyses your conversations. Later s
 | Claude Code, Codex | Uses your existing account and its quota |
 | Doubao | Uses your existing account and its quota. Requires the `doubao` command |
 | Custom API | Any service with an OpenAI-compatible chat API, including local models such as Ollama. Cloud services are billed by their provider |
+| None | Does not read conversations. Only receives items added by agents |
 
 Two models can be chosen separately in the settings: one finds items in conversations, the other screens them, writes prompts and recognizes what is done. For Codex, the reasoning effort is chosen instead. The model test checks both on a sample conversation.
-| None | Does not read conversations. Only receives items added by agents |
 
 ## Privacy and data
 
@@ -72,6 +72,10 @@ Agents can also add items directly. Turning on "允许 Agent 写入待办" (allo
 ## Acknowledgements
 
 The storage locations and formats of agent conversations are based on [CC Switch](https://github.com/farion1231/cc-switch) and [Magpie](https://github.com/yetone/magpie).
+
+## Links
+
+- [LINUX DO](https://linux.do)
 
 ## License
 

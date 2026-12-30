@@ -43,9 +43,9 @@ Later 从对话中识别这些事项，在合适的时间逐件提醒。需要 A
 | Claude Code、Codex | 使用现有账号及其额度 |
 | 豆包 | 使用现有账号及其额度，需要安装 `doubao` 命令 |
 | 自定义 API | 支持兼容 OpenAI 对话接口的服务，包括 Ollama 等本机模型。云端服务的费用由服务商收取 |
+| 暂不使用 | 不读取对话，仅接收 Agent 写入的事项 |
 
 可在设置中分别选择识别模型和审核模型。识别模型用于查找待办，审核模型用于筛选待办、撰写 prompt 和核对完成情况。Codex 可选择思考强度。“模型测试”使用示例对话检查两个模型是否可用。
-| 暂不使用 | 不读取对话，仅接收 Agent 写入的事项 |
 
 ## 隐私与数据
 
@@ -72,6 +72,10 @@ Agent 也可以直接写入事项。在设置中开启“允许 Agent 写入待�
 ## 致谢
 
 各 Agent 的对话存储位置和格式参考了 [CC Switch](https://github.com/farion1231/cc-switch) 和 [Magpie](https://github.com/yetone/magpie)。
+
+## 友情链接
+
+- [LINUX DO](https://linux.do)
 
 ## 许可证
 
