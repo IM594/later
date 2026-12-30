@@ -37,7 +37,7 @@ impl Conversation {
             }
             let mut role = said.role;
             if role == "user" {
-                if text.starts_with("This session is being continued") {
+                if pattern!(r"^(<artifact-content-authored-by-others/>[^\n]*\n[^\n]*\n)?This session is being continued").is_match(text) {
                     role = "summary".into();
                 } else if text.starts_with("<session-message") && first(text, 400).contains("initiator=\"agent\"") {
                     role = "agent".into();

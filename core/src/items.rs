@@ -173,7 +173,7 @@ pub fn refresh(data: &mut Value, id: &str, candidate: &Value, verdict: &Value, k
     if !is_reply(&candidate) && item["prompt"].is_set() && !candidate["prompt"].is_set() {
         candidate["prompt"] = item["prompt"].clone();
     }
-    for name in ["reply", "prompt", "trigger", "quiet", "source", "heard", "checked", "said_date"] {
+    for name in ["reply", "prompt", "trigger", "quiet", "source", "followed", "said_date"] {
         drop(&mut item, name);
     }
     update(&mut item, take(&candidate, &["title", "stop", "next", "quote", "reply", "prompt", "gone"]).into());

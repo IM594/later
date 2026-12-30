@@ -15,6 +15,7 @@ struct Script {
     is_judging: bool,
     told: Value,
     verdict: Value,
+    followed: Value,
     heard: Vec<Heard>,
 }
 #[derive(Clone)]
@@ -30,7 +31,14 @@ impl Model {
     fn start() -> Model {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap().to_string();
-        let script = Arc::new(Mutex::new(Script { status: 200, is_judging: true, told: json!({}), verdict: json!({}), heard: vec![] }));
+        let script = Arc::new(Mutex::new(Script {
+            status: 200,
+            is_judging: true,
+            told: json!({}),
+            verdict: json!({}),
+            followed: json!({ "quote": null, "settled": false }),
+            heard: vec![],
+        }));
         let shared = script.clone();
         std::thread::spawn(move || {
             for stream in listener.incoming().flatten() {
@@ -88,6 +96,8 @@ fn answer(mut stream: TcpStream, script: &Mutex<Script>) {
         let verdict =
             json!({ "n": 0, "loss": "会晚", "keep": true, "urgent": false, "ask": "周报写好了。发出去吗？", "same": null, "start": null, "due": null });
         json!({ "verdicts": [with(verdict, &script.verdict)] })
+    } else if text.contains("之后在对话里说的") {
+        script.followed.clone()
     } else if text.contains("\"add\"") {
         let add = json!({ "title": "发周报", "ask": "周报写好了。发吗？", "yes": null, "stop": "写好了", "next": "发周报", "kind": "do", "why": "会晚", "quote": "周报我写好了", "due": null, "when": null, "reply": null });
         json!({ "add": if text.contains("周报我写好了") { json!([add]) } else { json!([]) }, "done": [], "fired": [] })
@@ -315,6 +325,64 @@ fn a_prompt_is_ready_before_it_is_wanted() {
 }
 
 #[test]
+fn an_item_is_over_when_what_is_said_says_so() {
+    let (home, model) = started();
+    let is_done = || home.items()[0]["done"].is_string();
+    let asked = || model.heard().iter().filter(|heard| heard.text.contains("之后在对话里说的")).count();
+    home.talk("new", &[("user", "帮我写周报"), ("assistant", &report("说明", 40))], 3600.0);
+    home.collect();
+    home.change_item(0, json!({ "at": clock((seconds() - 3600.0) * 1000.0), "kind": "reply" }));
+    home.collect();
+    assert_eq!(asked(), 0, "nothing was said since");
+    home.talk("new", &[("user", "周报里写了哪些事"), ("assistant", "写了三件事")], 60.0);
+    home.collect();
+    assert_eq!(asked(), 0, "the conversation is still going on");
+    home.talk("new", &[("user", "第三件是什么"), ("assistant", "是修好的那个问题")], 600.0);
+    home.collect();
+    assert!(asked() == 1 && !is_done(), "an answer that settles nothing leaves the card");
+    let text = model.heard().iter().find(|heard| heard.text.contains("之后在对话里说的")).unwrap().text.clone();
+    assert!(text.contains("他：第三件是什么") && text.contains("Agent：是修好的那个问题") && !text.contains("他：帮我写周报"));
+    home.collect();
+    assert_eq!(asked(), 1, "the same words are not asked about twice");
+
+    model.set(|script| script.followed = json!({ "quote": "没有人说过的话", "settled": true }));
+    home.talk("new", &[("user", "那就这样"), ("assistant", "好的")], 500.0);
+    home.collect();
+    assert!(asked() == 1 && !is_done(), "after the first look it waits for the end of the conversation");
+    home.talk("new", &[], 2400.0);
+    home.collect();
+    assert!(asked() == 2 && !is_done(), "only what was really said is a proof");
+    model.set(|script| script.followed = json!({ "quote": "周报发出去了", "settled": true }));
+    home.talk("new", &[("user", "周报发出去了"), ("assistant", "收到")], 400.0);
+    home.talk("new", &[], 2300.0);
+    home.collect();
+    assert_eq!((is_done(), &home.items()[0]["doneBy"]), (true, &json!("后来的对话里说：周报发出去了")));
+}
+
+#[test]
+fn a_pasted_prompt_is_followed_to_its_conversation() {
+    let (home, model) = started();
+    home.talk("new", &[("user", "帮我写周报"), ("assistant", &report("说明", 40))], 3600.0);
+    home.collect();
+    home.change_item(0, json!({ "at": clock((seconds() - 3600.0) * 1000.0) }));
+    let prompt = home.run(&["handoff"], json!({ "id": home.items()[0]["id"], "text": "" })).1;
+    home.run(&["prefer"], json!({ "skip": ["/Users/someone/work"] }));
+    home.talk("pasted", &[("user", &prompt), ("assistant", "发给组里了，都办完了")], 600.0);
+    model.forget();
+    home.collect();
+    assert_eq!((&home.items()[0]["key"], model.heard().len()), (&json!("claude:new"), 0), "an excluded folder stays unread");
+    home.run(&["prefer"], json!({ "skip": [] }));
+    home.collect();
+    let item = home.items()[0].clone();
+    assert_eq!((&item["key"], item.get("done")), (&json!("claude:pasted"), None));
+    model.set(|script| script.followed = json!({ "quote": "发给组里了，都办完了", "settled": true }));
+    home.talk("pasted", &[("user", "好"), ("assistant", "还有别的事吗")], 400.0);
+    home.talk("pasted", &[], 2400.0);
+    home.collect();
+    assert_eq!(home.items()[0]["doneBy"], "后来的对话里说：发给组里了，都办完了");
+}
+
+#[test]
 fn everything_asked_is_on_record() {
     let (home, model) = started();
     model.set(|script| script.status = 500);
@@ -388,10 +456,6 @@ fn a_day_on_which_something_begins_is_no_deadline() {
 mod commands_as_engines {
     use super::*;
 
-    fn play(home: &Home, name: &str, script: &str) {
-        home.write(&format!(".local/bin/{name}"), &format!("#!/bin/sh\n{script}\n"));
-        std::fs::set_permissions(format!("{}/.local/bin/{name}", home.path), std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
-    }
     fn choose(home: &Home, engine: &str) -> (i32, String) {
         let (code, said, _) = home.run(&["use"], json!({ "engine": engine }));
         (code, said)
@@ -400,9 +464,9 @@ mod commands_as_engines {
     #[test]
     fn claude_answers_in_a_form() {
         let home = watched_home();
-        play(&home, "claude", "echo 'Please run /login' >&2; exit 1");
+        home.play("claude", "echo 'Please run /login' >&2; exit 1");
         assert_eq!(choose(&home, "claude"), (1, "login".into()));
-        play(&home, "claude", "cat > \"$HOME/heard\"; echo \"$OPENAI_API_KEY\" > \"$HOME/key\"; echo '[{\"type\":\"system\"},{\"is_error\":false,\"structured_output\":{\"word\":\"好\"}}]'");
+        home.play("claude", "cat > \"$HOME/heard\"; echo \"$OPENAI_API_KEY\" > \"$HOME/key\"; echo '[{\"type\":\"system\"},{\"is_error\":false,\"structured_output\":{\"word\":\"好\"}}]'");
         assert_eq!(choose(&home, "claude"), (0, String::new()));
         assert_eq!(std::fs::read_to_string(format!("{}/heard", home.path)).unwrap(), "word 填“好”。");
         assert_eq!(std::fs::read_to_string(format!("{}/key", home.path)).unwrap(), "sk-shellsecret1234567890\n", "a command gets the keys of the user's shell");
@@ -411,11 +475,11 @@ mod commands_as_engines {
     #[test]
     fn codex_answers_in_a_file() {
         let home = watched_home();
-        play(&home, "codex", "echo '{\"type\":\"turn.failed\",\"error\":\"usage limit\"}'");
+        home.play("codex", "echo '{\"type\":\"turn.failed\",\"error\":\"usage limit\"}'");
         assert_eq!(choose(&home, "codex"), (1, "quota".into()));
-        play(&home, "codex", "while [ $# -gt 0 ]; do [ \"$1\" = --output-last-message ] && echo '{\"word\": \"好\"}' > \"$2\"; shift; done");
+        home.play("codex", "while [ $# -gt 0 ]; do [ \"$1\" = --output-last-message ] && echo '{\"word\": \"好\"}' > \"$2\"; shift; done");
         assert_eq!(choose(&home, "codex"), (0, String::new()));
-        play(&home, "codex", "while [ $# -gt 0 ]; do [ \"$1\" = --output-last-message ] && echo '{\"other\": 1}' > \"$2\"; shift; done");
+        home.play("codex", "while [ $# -gt 0 ]; do [ \"$1\" = --output-last-message ] && echo '{\"other\": 1}' > \"$2\"; shift; done");
         assert_eq!(choose(&home, "codex"), (1, "format".into()));
     }
 
@@ -424,7 +488,7 @@ mod commands_as_engines {
         let home = watched_home();
         let said = json!({ "session_id": "123", "result": json!({ "content": "{\"word\": \"好\"}" }).to_string() });
         home.write("said", &said.to_string());
-        play(&home, "doubao", "if [ \"$1\" = delete ]; then echo \"$2\" >> \"$HOME/deleted\"; else cat > \"$HOME/heard\"; cat \"$HOME/said\"; fi");
+        home.play("doubao", "if [ \"$1\" = delete ]; then echo \"$2\" >> \"$HOME/deleted\"; else cat > \"$HOME/heard\"; cat \"$HOME/said\"; fi");
         assert_eq!(choose(&home, "doubao"), (0, String::new()));
         assert!(std::fs::read_to_string(format!("{}/heard", home.path)).unwrap().starts_with("later-run:"));
         let is_clear = || std::fs::read_dir(format!("{}/doubao-runs", home.root)).unwrap().next().is_none();
@@ -445,12 +509,12 @@ mod commands_as_engines {
             printf 'Archive the current session after confirmation'; keys 1; printf \"Archive session? $2\"; keys 3 >/dev/null
             printf '❯ Archive session'; keys 1; echo \"$2\" > \"$HOME/archived\"; printf 'Ask Doubao to do anything'
             while :; do printf 'something more to show'; done";
-        play(&home, "doubao", script);
+        home.play("doubao", script);
         let begun = std::time::Instant::now();
         home.say(&["archive", "123"]);
         assert_eq!(std::fs::read_to_string(format!("{}/archived", home.path)).unwrap(), "123\n");
         assert!(begun.elapsed().as_secs() < 20, "it waits for a screen nobody closes");
-        play(&home, "doubao", "echo 'Please log in'");
+        home.play("doubao", "echo 'Please log in'");
         assert!(home.run(&["archive", "123"], Value::Null).2.starts_with("later: doubao archive stopped before"));
     }
 
@@ -459,7 +523,7 @@ mod commands_as_engines {
         let (home, _model) = started();
         let sessions: Vec<_> = (0..6).map(|n| json!({ "session_id": n.to_string(), "updated_at": format!("{}T00:00:0{n}", in_days(0)) })).collect();
         home.write("sessions", &json!({ "result": { "sessions": sessions } }).to_string());
-        play(&home, "doubao", "if [ \"$1\" = --list ]; then cat \"$HOME/sessions\"; else echo '[{\"query\":\"问\",\"response\":\"答\"}]'; fi");
+        home.play("doubao", "if [ \"$1\" = --list ]; then cat \"$HOME/sessions\"; else echo '[{\"query\":\"问\",\"response\":\"答\"}]'; fi");
         let _ = std::fs::remove_file(format!("{}/doubao.stamp", home.root));
         let later = later_core::later::Later::new(later_core::system::Computer::at(&home.path, Default::default())).unwrap();
         home.collect();
