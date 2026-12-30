@@ -1,4 +1,4 @@
-use super::{output, parsed, run, About, Engine, Question, Trouble};
+use super::{named, output, parsed, run, About, Engine, Question, Trouble};
 use crate::later::Later;
 use crate::system::{is_dir, make_private_folder, program};
 use crate::text::{json, last};
@@ -35,6 +35,9 @@ impl Engine for Codex {
         &About { key: "codex", name: "Codex", command: "codex", models: ["low", "medium", "low"] }
     }
 
+    fn choices(&self, _later: &Later) -> Result<Vec<(String, String)>> {
+        Ok(named(&[("low", "低"), ("medium", "中"), ("high", "高")]))
+    }
     fn ask(&self, later: &Later, question: &Question) -> Result<Value> {
         let home = later.agents.homes(agents::by_key("codex").unwrap()).iter().find(|home| is_dir(home)).cloned().unwrap_or_default();
         let settings = std::fs::read_to_string(format!("{home}/config.toml")).unwrap_or_default();

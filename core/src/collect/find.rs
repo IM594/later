@@ -89,29 +89,9 @@ pub fn examine(later: &Later, key: &str, path: &str, start: usize, data: &Value)
     }
     parts.reverse();
     let shown = parts.join("\n\n");
-    let waits = entries(data, "triggers")
-        .filter(|trigger| !trigger["fired"].is_set())
-        .map(|trigger| format!("- {}：{}", trigger.text("id"), trigger.text("name")))
-        .collect::<Vec<_>>()
-        .join("\n");
-    let text = format!(
-        "今天是 {}。\n\n已有事项：\n{}\n\n还在等的条件：\n{}\n\n<对话 开头=\"{}\">\n{shown}\n</对话>",
-        today(),
-        known_items(data),
-        if waits.is_empty() { "无" } else { &waits },
-        first(&opening.text, 200)
-    );
-    let came = |answer: &Value| {
-        let titles = entries(answer, "add").map(|one| format!("“{}”", one.text("title"))).collect::<Vec<_>>().join("、");
-        if titles.is_empty() {
-            "未发现待办".to_string()
-        } else {
-            format!("发现{titles}")
-        }
-    };
-    let found = ask(later, Purpose { part: Part::Finder, what: "提取待办", about: &called(later, key, Some(path), messages) }, FIND, &text, &form(), came)?;
+    let about = called(later, key, Some(path), messages);
+    let (found, source) = (seek(later, &about, &opening.text, &shown, data)?, plain(&shown));
     // Only what can be shown word for word counts.
-    let source = plain(&shown);
     let is_proven = |one: &&Value| {
         let quote = plain(one.text("quote"));
         quote.chars().count() >= 6 && source.contains(&quote)
@@ -127,4 +107,29 @@ pub fn examine(later: &Later, key: &str, path: &str, start: usize, data: &Value)
         .map(|(kind, one)| Claim { kind, id: one.text("id").to_string(), quote: one.text("quote").to_string(), ending: last(&end.text, 1200).to_string() })
         .collect();
     Ok(Some(Seen { count, project: later.config.project(&talk.folder), add, claims }))
+}
+
+/// What a model finds in a conversation.
+pub fn seek(later: &Later, about: &str, opening: &str, shown: &str, data: &Value) -> Result<Value> {
+    let waits = entries(data, "triggers")
+        .filter(|trigger| !trigger["fired"].is_set())
+        .map(|trigger| format!("- {}：{}", trigger.text("id"), trigger.text("name")))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let text = format!(
+        "今天是 {}。\n\n已有事项：\n{}\n\n还在等的条件：\n{}\n\n<对话 开头=\"{}\">\n{shown}\n</对话>",
+        today(),
+        known_items(data),
+        if waits.is_empty() { "无" } else { &waits },
+        first(opening, 200)
+    );
+    let came = |answer: &Value| {
+        let titles = entries(answer, "add").map(|one| format!("“{}”", one.text("title"))).collect::<Vec<_>>().join("、");
+        if titles.is_empty() {
+            "未发现待办".to_string()
+        } else {
+            format!("发现{titles}")
+        }
+    };
+    ask(later, Purpose { part: Part::Finder, what: "提取待办", about }, FIND, &text, &form(), came)
 }

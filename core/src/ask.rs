@@ -1,7 +1,7 @@
 //! The only way a question about the user's things reaches a model; every one is put on record.
-use crate::engines::{by_key, why, Engine, Question, Trouble};
+use crate::engines::{by_key, model, why, Engine, Question, Trouble};
 use crate::later::Later;
-use crate::text::{json_indented, Json};
+use crate::text::json_indented;
 use crate::{sent, Result};
 use serde_json::{json, Value};
 
@@ -25,9 +25,8 @@ pub struct Purpose<'a> {
 /// `came` puts the answer into a few words.
 pub fn ask(later: &Later, purpose: Purpose, system: &str, text: &str, schema: &Value, came: impl Fn(&Value) -> String) -> Result<Value> {
     let engine = later.engine().ok_or("later: no engine")?;
-    let (about, config, part) = (engine.about(), &later.config.0, purpose.part as usize);
-    let set = if about.key == "api" { config["api"].text("model") } else { config.text(["finder", "judge", "listener"][part]) };
-    let model = if set.is_empty() { about.models[part] } else { set };
+    let (about, config) = (engine.about(), &later.config.0);
+    let model = model(engine, config, purpose.part as usize);
     let record = |came: &str, answer: &str| sent::remember(later, about.name, model, &purpose, came, system, text, answer);
     let question = Question { model, system, text, schema, config };
     let answer = if engine.is_here() { engine.ask(later, &question) } else { Err(Trouble::new("missing", "").into()) };

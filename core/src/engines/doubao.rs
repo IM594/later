@@ -14,6 +14,9 @@ impl Engine for Doubao {
             models: ["person-deepseek-v4-1-flash-261017@medium", "person-qwen4-max@low", "person-deepseek-v4-1-flash-261017@low"],
         }
     }
+    fn choices(&self, later: &Later) -> Result<Vec<(String, String)>> {
+        doubao::models(later)
+    }
     fn ask(&self, later: &Later, question: &Question) -> Result<Value> {
         parsed(&doubao::ask(later, question.model, &format!("{}\n\n{}", question.system, with_form(question)))?, question.schema)
     }

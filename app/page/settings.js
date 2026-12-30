@@ -22,31 +22,70 @@ function turn(name, isOn, act) { const element = button('', () => { const now = 
 
 // MARK: who judges
 
-const why = (kind, name, isOwn) => ({ login: `${name} 未登录。请在终端中登录后重试。`, quota: `${name} 的额度已用完。请选择其他服务，或在额度恢复后重试。`, model: isOwn ? '找不到该模型，请检查模型名称。' : `${name} 当前的模型不可用，请在 ${name} 中更换模型。`, key: 'API 密钥无效或没有权限。', address: '无法连接到该地址。', missing: `未找到 ${name}。`, format: '该模型的回复格式不符合要求，请更换模型。' })[kind] ?? `${name} 没有响应，请重试。`;
+const why = (kind, name, isOwn) => ({ login: `${name} 未登录。请在终端中登录后重试。`, quota: `${name} 的额度已用完。请选择其他服务，或在额度恢复后重试。`, model: isOwn ? '找不到该模型，请检查模型名称。' : `${name} 当前的模型不可用，请在 ${name} 中更换模型。`, busy: `${name} 正忙，请稍后重试。`, key: 'API 密钥无效或没有权限。', address: '无法连接到该地址。', missing: `未找到 ${name}。`, format: '该模型的回复格式不符合要求，请更换模型。' })[kind] ?? `${name} 没有响应，请重试。`;
 export class Engines {
-  saved = null; picked = ''; address = ''; model = ''; secret = ''; isTrying = false; problem = '';
+  saved = null; models = null; picked = ''; address = ''; model = ''; judge = ''; secret = ''; isTrying = false; problem = ''; result = '';
   changed = () => {}; chosen = () => {};
   get all() { return [...this.saved?.here ?? [], { key: 'api', name: '自定义 API' }]; }
   get isUnasked() { return !!this.saved && !this.saved.engine; }
-  get isNew() { return !!this.saved && (this.picked !== (this.saved.engine ?? '') || this.picked === 'api' && (this.address !== this.saved.address || this.model !== this.saved.model || !!this.secret)); }
+  get isNew() { return !!this.saved && (this.picked !== (this.saved.engine ?? '') || this.picked === 'api' && (this.address !== this.saved.address || this.model !== this.saved.model || this.judge !== this.saved.judge || !!this.secret)); }
   get isComplete() { return !this.isTrying && (this.picked !== 'api' || !!this.address.trim() && !!this.model.trim()); }
   name(key) { return [...this.all, { key: 'none', name: '关闭' }].find(engine => engine.key === key)?.name ?? ''; }
-  pick(key) { this.picked = key; this.problem = ''; this.changed(); }
+  pick(key) { this.picked = key; this.problem = this.result = ''; this.changed(); }
   async load() {
     const { isDone, text } = await command(['settings']);
     if (!isDone) return;
     this.saved = JSON.parse(text);
-    Object.assign(this, { picked: this.saved.engine ?? this.all[0].key, address: this.saved.address, model: this.saved.model, secret: '', problem: '' });
+    Object.assign(this, { picked: this.saved.engine ?? this.all[0].key, address: this.saved.address, model: this.saved.model, judge: this.saved.judge, secret: '', problem: '', result: '' });
+  }
+  // Doubao has to ask for them, so they come after the page.
+  async loadModels() {
+    const { engine } = this.saved, { isDone, text } = await command(['models']);
+    if (engine !== this.saved.engine) return;
+    this.models = isDone ? JSON.parse(text) : null; this.changed();
   }
   // Tried with one short question first, so what is saved is known to work.
   async use(key) {
-    this.isTrying = true; this.problem = ''; this.changed();
-    const { isDone, text } = await command(['use'], key === 'api' ? { engine: key, address: this.address.trim(), model: this.model.trim(), secret: this.secret.trim() } : { engine: key });
+    this.isTrying = true; this.problem = this.result = ''; this.changed();
+    const { isDone, text } = await command(['use'], key === 'api' ? { engine: key, address: this.address.trim(), model: this.model.trim(), judge: this.judge.trim(), secret: this.secret.trim() } : { engine: key });
     this.isTrying = false;
     if (!isDone) { this.problem = why(text, this.name(key), key === 'api'); return this.changed(); }
-    await this.load(); this.changed(); this.chosen();
+    await this.load(); this.changed(); this.chosen(); this.loadModels();
   }
-  fields() {
+  // Kept only once the model has answered.
+  async useModel(part, key) {
+    const chosen = Object.fromEntries(['finder', 'judge'].map(name => [name, name === part ? key : this.models[name].find(model => model.isChosen)?.key]));
+    this.isTrying = true; this.problem = this.result = ''; this.changed();
+    const { isDone, text } = await command(['use'], { engine: this.saved.engine, ...chosen });
+    this.isTrying = false;
+    if (isDone) { for (const model of this.models[part]) model.isChosen = model.key === key; this.result = '模型可用'; } else this.problem = text === 'model' ? '该模型不可用，已保留原来的选择。' : why(text, this.name(this.saved.engine));
+    this.changed();
+  }
+  async test() {
+    this.isTrying = true; this.problem = this.result = ''; this.changed();
+    const { isDone, text } = await command(['try']), found = isDone ? JSON.parse(text) : { finder: 'other', judge: 'other' }, isOwn = this.saved.engine === 'api';
+    this.isTrying = false;
+    const told = { model: isOwn ? '找不到该模型，请检查模型名称。' : '该模型不可用，请更换模型。', missed: '未能从示例对话中找到待办，请更换模型。', refused: '未能正确判断示例待办，请更换模型。' };
+    const [finder, judge] = ['finder', 'judge'].map(part => found[part] && (told[found[part]] ?? why(found[part], this.name(this.saved.engine), isOwn)));
+    if (finder && finder === judge) this.problem = finder; else this.problem = [finder && `识别：${finder}`, judge && `审核：${judge}`].filter(Boolean).join('');
+    if (!this.problem) this.result = '识别和审核均可用';
+    this.changed();
+  }
+  // Which model does which part of the work, and whether it can.
+  parts() {
+    if (!this.saved.engine || this.saved.engine === 'none' || this.isNew) return [];
+    const words = this.saved.engine === 'codex' ? ['识别强度', '审核强度'] : ['识别模型', '审核模型'], uses = ['查找待办', '筛选待办、撰写 prompt'], test = button('测试', () => this.test(), 'key');
+    test.disabled = this.isTrying;
+    const rows = ['finder', 'judge'].map((part, n) => {
+      const all = this.models?.[part];
+      if (!all?.length) return null;
+      const list = choose(words[n], all.map(model => [model.key, model.isUsual ? `${model.name}（默认）` : model.name]), all.find(model => model.isChosen)?.key, key => this.useModel(part, key));
+      list.querySelector('select').disabled = this.isTrying;
+      return setting(words[n], list, uses[n]);
+    });
+    return [...rows, setting('模型测试', test, this.isTrying ? '正在测试…' : this.result), this.problem && make('div', 'setting', note(this))];
+  }
+  fields(isWhole = false) {
     if (this.picked !== 'api') return [];
     const entry = (name, key, hint, type = 'text') => {
       const field = make('input', 'entry');
@@ -54,7 +93,7 @@ export class Engines {
       field.oninput = () => { this[key] = field.value; for (const main of document.querySelectorAll('[data-main]')) main.disabled = !this.isComplete; if (!this.wasNew !== !this.isNew) { this.wasNew = this.isNew; this.changed(); } };
       return setting(name, field);
     };
-    return [entry('API 地址', 'address', 'https://api.deepseek.com'), entry('API 密钥', 'secret', this.saved?.hasKey && this.address === this.saved.address ? '已保存' : '本机模型可留空', 'password'), entry('模型名称', 'model', '与服务商提供的名称一致')];
+    return [entry('API 地址', 'address', 'https://api.deepseek.com'), entry('API 密钥', 'secret', this.saved?.hasKey && this.address === this.saved.address ? '已保存' : '本机模型可留空', 'password'), ...isWhole ? [entry('识别模型', 'model', '与服务商提供的名称一致'), entry('审核模型', 'judge', '与识别模型相同')] : [entry('模型名称', 'model', '与服务商提供的名称一致')]];
   }
 }
 // What the press beside it leads to, or what went wrong with the last one.
@@ -77,8 +116,8 @@ export async function show() {
     if (apply) { apply.dataset.main = ''; apply.disabled = !engines.isComplete; }
     const now = button('立即检查', () => invoke('collect'), 'key'), record = button('查看', () => { reading = {}; draw(); }, 'key');
     now.disabled = isLooking; record.disabled = !activity?.entries.length;
-    return group('自动收集', setting('AI 服务', choose('AI 服务', [...engines.all, { key: 'none', name: '关闭' }].map(engine => [engine.key, engine.name]), engines.picked, key => engines.pick(key))), ...engines.fields(),
-      apply && make('div', 'setting', note(engines), make('span', 'space'), apply),
+    return group('自动收集', setting('AI 服务', choose('AI 服务', [...engines.all, { key: 'none', name: '关闭' }].map(engine => [engine.key, engine.name]), engines.picked, key => engines.pick(key))), ...engines.fields(true),
+      apply && make('div', 'setting', note(engines), make('span', 'space'), apply), ...engines.parts(),
       activity && engines.saved.engine !== 'none' && setting('上次检查', now, isLooking ? '正在检查…' : activity.looked ? at(activity.looked) : '从未'), activity && setting('发送记录', record, `今天 ${today} 次`));
   }
   function reminders({ saved }) {
@@ -131,7 +170,7 @@ export async function show() {
   let place = 0, look = '';
   function draw() {
     if (!engines.saved) return;
-    const now = JSON.stringify([engines.saved, engines.picked, engines.isTrying, engines.problem, engines.isNew, activity, system, isLooking, reading, words, problem]);
+    const now = JSON.stringify([engines.saved, engines.picked, engines.isTrying, engines.problem, engines.result, engines.models, engines.isNew, activity, system, isLooking, reading, words, problem]);
     if (now === look) return;
     look = now;
     const was = page.querySelector('.scroll'), kind = reading ? reading.id ?? 'list' : 'form', field = document.activeElement?.dataset?.keep, spot = field && [document.activeElement.selectionStart, document.activeElement.selectionEnd];
@@ -146,11 +185,11 @@ export async function show() {
   engines.changed = draw; engines.chosen = () => { invoke('chosen', { engine: engines.saved.engine }); draw(); };
   listen('collecting', ({ payload }) => { isLooking = payload; glance(); });
   // Both can be changed in the system's own settings meanwhile.
-  listen('opened', async () => { reading = words = null; await engines.load(); await glance(); });
+  listen('opened', async () => { reading = words = null; await engines.load(); await glance(); engines.loadModels(); });
   setInterval(() => { if (document.visibilityState === 'visible') glance(); }, 10000);
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' || (event.metaKey || event.ctrlKey) && event.key === 'w') { event.preventDefault(); if (event.key === 'Escape' && reading) { reading = reading.id ? {} : null; words = null; draw(); } else invoke('close_settings'); }
     if (event.key === 'Enter' && !event.isComposing && event.target.tagName !== 'BUTTON') page.querySelector('[data-main]:enabled')?.click();
   });
-  await engines.load(); await glance(); invoke('ready');
+  await engines.load(); await glance(); invoke('ready'); engines.loadModels();
 }

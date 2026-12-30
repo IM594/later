@@ -46,7 +46,6 @@
 
 | 字段 | 含义 |
 |---|---|
-| `finder`、`judge` | 分别指定识别和审核使用的模型。Claude Code 填写模型名称，Codex 填写思考强度，豆包填写 `模型ID@推理强度` |
 | `skip_openings` | 跳过以指定文字开头的对话 |
 | `projects`、`other_project` | 按文件夹名称划分项目，以及其余事项所属的项目 |
 | `folders` | 对话不在默认位置时，为各 Agent 指定额外的文件夹 |

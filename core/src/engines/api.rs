@@ -89,6 +89,9 @@ impl Engine for Api {
     fn is_here(&self) -> bool {
         true
     }
+    fn choices(&self, _later: &Later) -> Result<Vec<(String, String)>> {
+        Ok(vec![])
+    }
     fn ask(&self, later: &Later, question: &Question) -> Result<Value> {
         let words = with_form(question);
         let ask = || parsed(&say(later, question, &words)?, question.schema);

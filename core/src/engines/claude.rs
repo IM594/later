@@ -1,4 +1,4 @@
-use super::{checked, output, run, About, Engine, Question, Trouble};
+use super::{checked, named, output, run, About, Engine, Question, Trouble};
 use crate::later::Later;
 use crate::system::program;
 use crate::text::{json, Json};
@@ -12,6 +12,9 @@ impl Engine for Claude {
         &About { key: "claude", name: "Claude Code", command: "claude", models: ["haiku", "sonnet", "haiku"] }
     }
 
+    fn choices(&self, _later: &Later) -> Result<Vec<(String, String)>> {
+        Ok(named(&[("haiku", "Haiku"), ("sonnet", "Sonnet"), ("opus", "Opus")]))
+    }
     fn ask(&self, later: &Later, question: &Question) -> Result<Value> {
         let mut command = program("claude");
         command.args([

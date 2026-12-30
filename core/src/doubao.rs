@@ -43,6 +43,13 @@ fn updated(session: &Value) -> Result<f64> {
     Ok(at.timestamp_micros() as f64 / 1e6)
 }
 
+/// The models of this account, each with how hard it usually thinks.
+pub fn models(later: &Later) -> Result<Vec<(String, String)>> {
+    let answer = answer(call_quickly(later, &["model", "list", "--json"])?).map_err(|error| Trouble::told_by(&error.to_string()))?;
+    let models = answer["result"]["models"].as_array().ok_or("later: doubao lists no models")?;
+    Ok(models.iter().map(|model| (format!("{}@{}", model.text("id"), model.text("default_effort")), model.text("name").to_string())).collect())
+}
+
 /// Asks one question. The conversation it leaves behind is deleted afterwards by a process of its own, as that takes seconds nobody has to wait for.
 pub fn ask(later: &Later, model: &str, text: &str) -> Result<String> {
     let (folder, name) = (later.path("doubao-runs"), uuid::Uuid::new_v4().simple().to_string());
@@ -59,7 +66,8 @@ pub fn ask(later: &Later, model: &str, text: &str) -> Result<String> {
         go_on(&["forget", answer.text("session_id"), &name])?;
     }
     if answer["is_error"].is_set() {
-        return Err(Trouble::told_by(&answer["result"].as_str().map_or_else(|| answer["result"].to_string(), str::to_string)).into());
+        let words = ["result", "errors", "error"].map(|name| &answer[name]).into_iter().filter(|said| said.is_set()).map(Value::to_string);
+        return Err(Trouble::told_by(&words.collect::<Vec<_>>().join(" ")).into());
     }
     Ok(answer["result"].text("content").to_string())
 }
