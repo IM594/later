@@ -13,9 +13,21 @@ pub fn home() -> Home {
     let path = later_core::system::real(&folder.path().to_string_lossy());
     let root = later_core::system::Computer::at(&path, Default::default()).root;
     std::fs::create_dir_all(&root).unwrap();
-    Home { _folder: folder, path, root }
+    let home = Home { _folder: folder, path, root };
+    // What is installed on this computer must not be started with a home that is not its own.
+    #[cfg(unix)]
+    for (name, script) in [("doubao", "[ \"$1\" = --list ] && echo '{\"result\":{\"sessions\":[]}}'"), ("claude", "exit 1"), ("codex", "exit 1")] {
+        home.play(name, script);
+    }
+    home
 }
 impl Home {
+    /// Puts a script in the place of a command.
+    #[cfg(unix)]
+    pub fn play(&self, name: &str, script: &str) {
+        self.write(&format!(".local/bin/{name}"), &format!("#!/bin/sh\n{script}\n"));
+        std::fs::set_permissions(format!("{}/.local/bin/{name}", self.path), std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
+    }
     pub fn run(&self, words: &[&str], input: Value) -> (i32, String, String) {
         let mut command = Command::new(env!("CARGO_BIN_EXE_later-command"));
         for name in ["CODEX_THREAD_ID", "CLAUDE_CODE_SESSION_ID", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME"] {

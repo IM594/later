@@ -1,9 +1,10 @@
 //! Looks through what has been said since the last time, and brings up what is due.
 mod briefs;
 mod find;
+mod follow;
 mod left;
+mod mentions;
 mod notices;
-mod review;
 
 use crate::agents::by_key;
 use crate::config::write;
@@ -26,7 +27,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 pub use briefs::write_briefs;
-pub use review::{everything_said, mentions};
+pub use mentions::{everything_said, mentions};
 
 /// A conversation is looked at once it has been quiet for this long.
 const IDLE: f64 = 30.0 * 60.0;
@@ -140,27 +141,6 @@ fn find_cursors(later: &Later, files: &Files) -> Result<Value> {
     }
     cursors["sources"] = sources;
     Ok(cursors)
-}
-
-/// An item that waited for an answer is over once the user has given one.
-fn settle_replies(later: &Later, files: &Files) -> Result<()> {
-    let (data, mut answered) = (later.items()?, vec![]);
-    for item in entries(&data, "items").filter(|item| is_open(item) && item.text("kind") == "reply") {
-        let Some(path) = files.get(item.text("key")) else { continue };
-        if later.read(path)?.messages.iter().any(|message| message.role == "user" && first(&message.at, 19) > first(item.text("at"), 19)) {
-            answered.push(item.text("id"));
-        }
-    }
-    if answered.is_empty() {
-        return Ok(());
-    }
-    later.change(|data| {
-        for item in list(data, "items").iter_mut().filter(|item| is_open(item) && answered.contains(&item.text("id"))) {
-            finish(item, "你已经回过了");
-            later.log(json!({ "kind": "answered", "title": item["title"] }));
-        }
-        Ok(())
-    })
 }
 
 /// Agents used in the last two weeks whose conversations are gone or no longer make sense; nothing may be missed in silence.
@@ -292,7 +272,6 @@ fn collect_once(later: &Later) -> Result<()> {
     if later.engine().is_some() {
         files = find_files(later)?;
         cursors = find_cursors(later, &files)?;
-        settle_replies(later, &files)?;
         for (key, path) in &files {
             let at = changed(path)?;
             if cursors[key]["m"].as_f64() != Some(at) && seconds() - at > IDLE {
@@ -340,8 +319,11 @@ fn collect_once(later: &Later) -> Result<()> {
     if later.engine().is_some() {
         write(&later.path("cursors.json"), &cursors)?;
         type Step = fn(&Later, &Files, &mut Value) -> Result<()>;
-        let steps: [(&str, Step); 3] =
-            [("unanswered check", left::review), ("review", review::review), ("writing a brief", |later, files, _| write_briefs(later, files, None))];
+        let steps: [(&str, Step); 3] = [
+            ("following up", |later, files, _| follow::review(later, files)),
+            ("unanswered check", left::review),
+            ("writing a brief", |later, files, _| write_briefs(later, files, None)),
+        ];
         for (name, step) in steps {
             if later.left() < Duration::from_secs(120) {
                 println!("{name} left for the next time");

@@ -153,8 +153,15 @@ pub fn handoff(later: &Later, id: &str, decision: &str) -> Result<String> {
     } else {
         text.extend([String::new(), "---".into(), "先核对现在的状态再动手。".into()]);
     }
-    text.push(format!("全部做完后运行 `later done {id}`。"));
+    text.push(last_words(id));
     Ok(text.join("\n"))
+}
+fn last_words(id: &str) -> String {
+    format!("全部做完后运行 `later done {id}`。")
+}
+/// Whether somebody pasted the prompt of this item.
+pub fn is_handed_over(text: &str, id: &str) -> bool {
+    text.contains(&last_words(id))
 }
 fn live_exact(item: &Value, name: &str) -> String {
     exact(item.text(name))
