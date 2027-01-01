@@ -17,7 +17,7 @@ It supports more than 20 agents, including Claude Code, Codex and Cursor, and ru
 - **One item at a time**: postpone, complete, dismiss or undo.
 - **Natural language editing**: type to change dates, update content, mark items as done or ask for details.
 - **Traceable sources**: every item shows its progress, next step, the basis for its date and the original conversation.
-- **Scheduling**: items appear on their specified day. Items with a distant deadline appear one week ahead.
+- **Scheduling**: pick a day on the calendar to be reminded again, and the item appears on that day. Items with a distant deadline appear one week ahead.
 - **Status tracking**: completes items that later conversations show to be settled, and records the evidence.
 - **Notifications**: sent when an item is due, close to its deadline or urgent. The daily limit and quiet hours are configurable.
 

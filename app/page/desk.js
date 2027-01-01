@@ -1,6 +1,6 @@
 // The pile, the bar and the panel under it: the same in the small window and in the main one.
-import { Board, isPrompt, mainOf, nameOf, nameOfChoice, wordsOf, isDated } from './board.js';
-import { away, live, phrased, short } from './days.js';
+import { Board, isPrompt, mainOf, nameOf, nameOfChoice, wordsOf } from './board.js';
+import { away, live, phrased, plain, short, today, tomorrow, whole } from './days.js';
 import { about, button, command, iconButton, invoke, listen, make, sign } from './bridge.js';
 
 const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -47,10 +47,10 @@ class Card {
   constructor(pile, board, item, spot, depth) {
     Object.assign(this, { board, spot, id: item.id, depth: new Spring(depth), trip: null, wasFront: false, leap: board.leaps, side: null });
     this.face = make('div', 'face'); this.about = make('div', 'words'); this.head = make('h2'); this.from = make('div', 'from'); this.text = make('div', 'words'); this.shade = make('div', 'shade');
-    this.story = make('div', 'sheet story', this.head, this.about, this.from); this.prompt = make('div', 'sheet prompt', this.text);
+    this.story = make('div', 'sheet story', this.head, this.about, this.from); this.prompt = make('div', 'sheet prompt', this.text); this.days = make('div', 'sheet days');
     this.key = button('这是啥', () => { if (!pile.wasDragged) board.isTurned ? board.back() : board.story(); }, 'turn');
-    this.element = make('article', 'card', this.face, this.story, this.prompt, this.key, this.shade);
-    this.key.tabIndex = -1;
+    this.element = make('article', 'card', this.face, this.story, this.prompt, this.days, this.key, this.shade);
+    this.key.tabIndex = -1; this.days.inert = true;
     this.face.onclick = () => { if (!pile.wasDragged) board.story(); };
     this.story.onclick = this.prompt.onclick = () => { if (!pile.wasDragged) board.back(); };
     // A plain click is meant for the card; dragging selects, and a click that only clears a selection stays.
@@ -69,13 +69,28 @@ class Card {
     this.from.replaceChildren(...source ? [make('div', '', `${source.app}：${source.title}`), make('div', '', short(source.at) + (!item.done && item.checked ? `，${away(item.checked) === 0 ? '今天' : short(item.checked)}核对过` : ''))] : []);
     if (!board.isPast(item) && !isPrompt(mainOf(item))) this.story.append(this.hand ??= button('查看 prompt', event => { event.stopPropagation(); board.hand(board.item, board.item.buttons?.find(choice => choice.do === 'reply')?.with); }, 'hand')); else this.hand?.remove();
   }
+  // Four weeks at a time, from this one on.
+  calendar(item, page = null) {
+    const first = new Date(), chosen = item.from?.slice(0, 10) ?? tomorrow();
+    page ??= Math.max(0, Math.floor((away(chosen) + (first.getDay() + 6) % 7) / 28)); this.asOf = today();
+    first.setDate(first.getDate() - (first.getDay() + 6) % 7 + page * 28);
+    const days = Array.from({ length: 28 }, (_, n) => { const date = new Date(first); date.setDate(date.getDate() + n); return date; });
+    const day = date => {
+      const text = plain(date), isDue = item.due?.slice(0, 10) === text, key = button(date.getDate() === 1 ? `${date.getMonth() + 1}月` : String(date.getDate()), () => this.board.postpone(item, text), isDue ? 'due' : '');
+      key.disabled = away(text) < 1; key.title = whole(text) + (isDue ? '，截止' : ''); key.setAttribute('aria-pressed', text === chosen);
+      return key;
+    };
+    const turn = (name, words, by) => { const key = iconButton(name, words, () => this.calendar(item, page + by)); key.disabled = page + by < 0; return key; };
+    this.days.replaceChildren(make('div', 'head', make('h2', '', '哪天再问你？'), turn('left', '前四周', -1), turn('right', '后四周', 1)), make('div', 'grid', ...[...'一二三四五六日'].map(name => make('span', '', name)), ...days.map(day)));
+  }
   // A card that leaves takes what lies on it along.
   lay(side, draft) {
-    if (side === this.side && draft === this.draft) return;
+    if (side === this.side && draft === this.draft && (side !== 'days' || this.asOf === today())) return;
     if (side === 'prompt' && draft !== this.draft) { this.text.replaceChildren(...draft.split(/\n+/).map(line => make('div', '', line))); this.text.scrollTop = 0; }
     if (side === 'story' && this.side !== 'story') this.about.scrollTop = 0;
+    if (side === 'days') this.calendar(this.board.item);
     [this.side, this.draft] = [side, side === 'prompt' ? draft : null];
-    this.story.classList.toggle('up', side === 'story'); this.prompt.classList.toggle('up', side === 'prompt');
+    this.story.classList.toggle('up', side === 'story'); this.prompt.classList.toggle('up', side === 'prompt'); this.days.classList.toggle('up', side === 'days'); this.days.inert = side !== 'days';
     this.key.textContent = side ? '返回' : '这是啥';
   }
   // Below 0 a card is off to the left; 0 is in front; the rest lies underneath, only the lower edges showing.
@@ -126,7 +141,7 @@ class Pile {
       card.write(item); card.depth.goal = place; card.wasFront = place === 0;
       card.element.classList.toggle('front', place === 0); card.element.inert = place !== 0;
       card.element.style.zIndex = 100000 - place - (place > 0 ? 15 : 0) - 10 * board.height;
-      if (place === 0) card.lay(board.draft !== null ? 'prompt' : board.showsStory ? 'story' : null, board.draft); else setTimeout(() => { if (!card.wasFront) card.lay(null); }, 400);
+      if (place === 0) card.lay(board.draft !== null ? 'prompt' : board.isPicking ? 'days' : board.showsStory ? 'story' : null, board.draft); else setTimeout(() => { if (!card.wasFront) card.lay(null); }, 400);
     }
     this.run();
   }
@@ -211,7 +226,7 @@ const troubles = { quota: name => [`${name} 的额度已用完`, '额度恢复�
 export function desk(board, { exit, openWindow, showList } = {}) {
   const pile = new Pile(board), empty = make('section', 'empty'), slip = make('div', 'slip'), step = button('', () => act(), 'step'), back = iconButton('left', '上一件', () => board.turn(-1), 'end'), on = iconButton('right', '下一件', () => board.turn(1), 'end');
   const bar = make('nav', 'bar', back, make('i'), step, make('i'), on);
-  const answers = [['moon', '明天再说', item => board.postpone(item)], ['check', '做完了', item => board.finish(item)], ['cross', '不用管了', item => board.drop(item)]].map(([name, words, act]) => button([sign(name), words], () => board.item && act(board.item)));
+  const answers = [['moon', '以后再说', () => board.pick()], ['check', '做完了', item => board.finish(item)], ['cross', '不用管了', item => board.drop(item)]].map(([name, words, act]) => button([sign(name), words], () => board.item && act(board.item)));
   const say = make('input'), telling = make('div', 'telling'), panel = make('section', 'panel', make('div', 'answers', answers[0], make('i'), answers[1], make('i'), answers[2]), make('div', 'say', say, telling, openWindow && iconButton('window', '打开主窗口', openWindow, 'end')));
   Object.assign(say, { placeholder: '说一句，比如“已经发了”', autocomplete: 'off', spellcheck: false }); say.setAttribute('aria-label', '对这件事说一句'); slip.setAttribute('role', 'status');
   const element = make('main', 'desk', slip, pile.element, empty, bar, panel);
@@ -221,7 +236,7 @@ export function desk(board, { exit, openWindow, showList } = {}) {
   function act() {
     const { item } = board;
     if (!item) return;
-    if (board.isPast(item)) item.done ? board.reopen(item) : board.rescue(item); else if (board.draft !== null) board.copyDraft(); else board.press(item, mainOf(item));
+    if (board.isPast(item)) item.done ? board.reopen(item) : board.rescue(item); else if (board.isPicking) board.postpone(item); else if (board.draft !== null) board.copyDraft(); else board.press(item, mainOf(item));
   }
   // What has just happened, or that nothing new has come in.
   function news() {
@@ -248,8 +263,8 @@ export function desk(board, { exit, openWindow, showList } = {}) {
     const { item } = board, isPast = !!item && board.isPast(item), isTelling = !!item && !!board.telling[item.id];
     element.classList.toggle('bare', !item); panel.classList.toggle('over', isPast);
     if (item) {
-      step.textContent = isPast ? item.done ? '还没完' : item.mine ? '拿回来' : '收进来' : board.draft !== null ? '复制 prompt' : nameOfChoice(mainOf(item));
-      back.disabled = !board.neighbour(-1); on.disabled = !board.neighbour(1); answers[0].disabled = isDated(item);
+      step.textContent = isPast ? item.done ? '还没完' : item.mine ? '拿回来' : '收进来' : board.isPicking ? '明天再说' : board.draft !== null ? '复制 prompt' : nameOfChoice(mainOf(item));
+      back.disabled = !board.neighbour(-1); on.disabled = !board.neighbour(1);
       say.hidden = isTelling; telling.hidden = !isTelling; if (isTelling) telling.replaceChildren(make('span', 'spin'), make('span', '', `正在看：${board.telling[item.id]}`));
       const typed = board.typed[item.id] ?? '';
       if (say.value !== typed) say.value = typed;

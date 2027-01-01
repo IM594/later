@@ -14,7 +14,7 @@ const decisionOf = item => choicesOf(item).find(choice => choice.do === 'reply')
 // Everything a window shows and does with the items; what leaves the page goes through `ports`. `changed` is called whenever something has to be drawn again.
 export class Board {
   store = { items: [], triggers: [] };
-  chosen = null; showsStory = false; draft = null; notice = null; lastUndo = null;
+  chosen = null; showsStory = false; isPicking = false; draft = null; notice = null; lastUndo = null;
   // Since when nothing has been collected; only set when that is wrong, because then something may be missing here.
   silentSince = null;
   // From the moment the user agrees until the recent conversations have been looked through once.
@@ -36,7 +36,7 @@ export class Board {
 
   // MARK: what there is
 
-  get isTurned() { return this.showsStory || this.draft !== null; }
+  get isTurned() { return this.showsStory || this.isPicking || this.draft !== null; }
   spot(id, leap = this.leaps) { return `${leap}:${id}`; }
   isWaiting = item => this.store.triggers.some(trigger => trigger.id === item.trigger && !trigger.fired);
   isPast = item => !!item.done || this.refusedOnes.some(other => other.id === item.id);
@@ -93,7 +93,7 @@ export class Board {
 
   #choose(id) {
     if (id === this.chosen) return;
-    this.chosen = id; this.draft = null; this.showsStory = false;
+    this.chosen = id; this.draft = null; this.showsStory = this.isPicking = false;
     this.#remember();
   }
   load(store) {
@@ -109,7 +109,7 @@ export class Board {
   hush() { this.notice = null; this.changed(); }
   go(id) {
     const old = this.chosen, before = this.pages.map(item => item.id);
-    this.draft = null; this.showsStory = false;
+    this.draft = null; this.showsStory = this.isPicking = false;
     this.#choose(id ?? null); this.#settle();
     this.#arrive(old, this.#areNeighbours(old, this.chosen, before) || this.#areNeighbours(old, this.chosen, this.pages.map(item => item.id)));
     this.changed();
@@ -149,12 +149,14 @@ export class Board {
     this.#choose(next); this.#arrive(old, true); this.changed();
     return true;
   }
+  // Asks for the day on which the card comes back.
+  pick() { this.draft = null; this.showsStory = false; this.isPicking = true; this.changed(); }
   story(isOpen = true) { this.showsStory = isOpen; this.changed(); }
   // False when there is nothing left to go back to.
   back() {
     if (!this.isTurned) return false;
     if (this.draft !== null) this.answered = 0;
-    this.draft = null; this.showsStory = false; this.changed();
+    this.draft = null; this.showsStory = this.isPicking = false; this.changed();
     return true;
   }
   // Opens where it was left, unless something has come in since; that is what the bookmark was lit for.
@@ -188,7 +190,7 @@ export class Board {
     if (this.chosen !== item.id) return;
     if (prompt) this.#show(prompt); else { this.tellNotice('没打开，再点一次试试', { isTrouble: true }); this.changed(); }
   }
-  #show(prompt) { [this.draft, this.notice, this.answered] = [prompt, null, Date.now()]; this.changed(); }
+  #show(prompt) { [this.draft, this.isPicking, this.notice, this.answered] = [prompt, false, null, Date.now()]; this.changed(); }
   // Fetched as soon as the card lies in front, so that the press has nothing to wait for.
   async prepare(item) {
     const decision = decisionOf(item), key = item.id + (decision ?? ''), load = this.loads;
@@ -198,7 +200,7 @@ export class Board {
   }
   copyDraft() {
     if (!this.isReady || !this.item || this.draft === null) return;
-    this.ports.copy(this.draft); this.postpone(this.item, '复制好了，明天再问你');
+    this.ports.copy(this.draft); this.postpone(this.item, tomorrow(), '复制好了，明天再问你');
   }
   // The next item comes up under the pointer, so the second half of a double click must not answer it too.
   get isReady() { return Date.now() - this.answered > 400; }
@@ -214,11 +216,12 @@ export class Board {
     const change = { done: null, doneBy: null };
     this.#edit(item.id, change); this.ports.save({ items: { [item.id]: change } }); this.go(item.id);
   }
-  postpone(item, words = '明天再问你') {
+  postpone(item, day = tomorrow(), words = `${until(day)}再问你`) {
     if (!this.isReady) return;
-    const was = item.from ?? null, day = tomorrow();
-    this.#edit(item.id, { from: day }); this.ports.save({ items: { [item.id]: { from: day } } });
-    this.#say(words, item, 'tomorrow', () => { this.#edit(item.id, { from: was }); this.ports.save({ items: { [item.id]: { from: was } } }); this.go(item.id); }); this.changed();
+    // On that day it is asked again, whatever it waited for and even if it was never answered.
+    const change = { from: day, ...item.quiet && { quiet: null }, ...this.isWaiting(item) && { trigger: null } }, was = Object.fromEntries(Object.keys(change).map(name => [name, item[name] ?? null]));
+    this.#edit(item.id, change); this.ports.save({ items: { [item.id]: change } });
+    this.#say(words, item, 'tomorrow', () => { this.#edit(item.id, was); this.ports.save({ items: { [item.id]: was } }); this.go(item.id); }); this.changed();
   }
   #discard(item) { this.store.items = this.store.items.filter(other => other.id !== item.id); this.store.refused = [...this.refusedOnes.filter(other => other.id !== item.id), { ...item, mine: true }]; }
   drop(item) {
