@@ -502,7 +502,7 @@ mod commands_as_engines {
     fn a_model_is_chosen_from_those_there_are() {
         let home = watched_home();
         let model = |id: &str, name: &str, effort: &str| json!({ "id": id, "name": name, "default_effort": effort });
-        let models = [model("person-deepseek-v4-1-flash-261017", "D", "high"), model("person-qwen4-max", "Q", "high"), model("new", "N", "low")];
+        let models = [model("person-deepseek-v4-1-flash-261017", "D", "high"), model("person-kimi-k3-2-flash", "K", "low"), model("new", "N", "low")];
         home.write("models", &json!({ "result": { "models": models } }).to_string());
         home.write("said", &json!({ "session_id": "1", "result": { "content": "{\"word\": \"好\"}" } }).to_string());
         home.play("doubao", "case \"$1\" in model) cat \"$HOME/models\";; delete) ;; *) case \"$4\" in gone) echo '{\"is_error\":true,\"errors\":[\"不支持此模型\"],\"error\":{\"code\":\"invalid_arguments\"}}'; exit 1;; busy) echo '{\"is_error\":true,\"error\":{\"code\":\"capacity_exceeded\"}}'; exit 1;; esac; cat \"$HOME/said\";; esac");
@@ -512,11 +512,11 @@ mod commands_as_engines {
             let line = |one: &Value| format!("{} {} {}", one["key"].as_str().unwrap(), one["isUsual"], one["isChosen"]);
             all[part].as_array().unwrap().iter().map(line).collect::<Vec<_>>()
         };
-        assert_eq!(listed("judge"), ["person-deepseek-v4-1-flash-261017@high false false", "person-qwen4-max@low true true", "new@low false false"]);
+        assert_eq!(listed("judge"), ["person-deepseek-v4-1-flash-261017@high false false", "person-kimi-k3-2-flash@high true true", "new@low false false"]);
         let usual = "person-deepseek-v4-1-flash-261017@medium";
         assert_eq!(home.run(&["use"], json!({ "engine": "doubao", "finder": usual, "judge": "new@low" })).0, 0);
         assert_eq!((&home.kept("config.json")["finder"], &home.kept("config.json")["judge"]), (&Value::Null, &json!("new@low")));
-        assert_eq!(listed("judge")[1..], ["person-qwen4-max@low true false", "new@low false true"]);
+        assert_eq!(listed("judge")[1..], ["person-kimi-k3-2-flash@high true false", "new@low false true"]);
         assert_eq!(home.run(&["use"], json!({ "engine": "doubao", "finder": usual, "judge": "gone@low" })).1, "model");
         assert_eq!(home.run(&["use"], json!({ "engine": "doubao", "judge": "busy@low" })).1, "busy");
         assert_eq!(home.kept("config.json")["judge"], "new@low", "one that does not answer is not kept");
