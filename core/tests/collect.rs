@@ -472,6 +472,16 @@ fn a_day_on_which_something_begins_is_no_deadline() {
     model.set(|script| script.told = json!({ "did": "later", "when": in_days(2) }));
     home.run(&["tell"], json!({ "id": home.items()[1]["id"], "text": "那天才能做，不是截止" }));
     assert_eq!((&home.items()[1]["from"], home.items()[1].get("due")), (&json!(in_days(2)), None));
+    home.change_item(0, json!({ "quiet": true }));
+    for n in [0, 3] {
+        home.run(&["tell"], json!({ "id": home.items()[n]["id"], "text": "后天再说" }));
+        let item = &home.items()[n];
+        assert_eq!(
+            (&item["from"], item.get("quiet"), item.get("trigger")),
+            (&json!(in_days(2)), None, None),
+            "a day takes the place of whatever it waited for"
+        );
+    }
     model.set(|script| script.verdict = json!({ "keep": false }));
     let said = home.say(&["add", "理一理", "--ask", "x", "--stop", "x", "--next", "x", "--why", "x"]);
     assert!(said.starts_with("没有收进面板：会晚。") && home.kept("items.json")["refused"][0]["title"] == "理一理");

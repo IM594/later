@@ -144,12 +144,16 @@ pub fn tell(later: &Later, id: &str, text: &str) -> Result<Value> {
 }
 fn put_off(data: &mut Value, item: &mut Value, answer: &Value) {
     let when = answer.text("when");
+    drop(item, "quiet");
     let start = as_moment(when).or_else(|| when.is_empty().then(|| in_days(1)));
     let Some(start) = start else {
         item["trigger"] = trigger_for(data, when, "").into();
         return;
     };
     item["from"] = start.clone().into();
+    if by_id(data, "triggers", item.text("trigger")).is_some_and(|trigger| !trigger["fired"].is_set()) {
+        drop(item, "trigger");
+    }
     // What may wait until its last day never had one.
     if let Some(due) = as_date(answer.text("due")) {
         item["due"] = due.into();

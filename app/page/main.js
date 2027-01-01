@@ -1,6 +1,6 @@
 // The main window: everything in a list, and the card beside it. Before the first use it asks who may look through the conversations.
 import { connect, desk } from './desk.js';
-import { isDated, nameOf, wordsOf } from './board.js';
+import { nameOf, wordsOf } from './board.js';
 import { live, short, until } from './days.js';
 import { about, button, command, iconButton, invoke, listen, make, sign } from './bridge.js';
 import { Engines, group, note, setting } from './settings.js';
@@ -22,7 +22,7 @@ function row(item, part) {
 }
 async function menu(item) {
   const { Menu, PredefinedMenuItem } = window.__TAURI__.menu, line = await PredefinedMenuItem.new({ item: 'Separator' });
-  const words = [{ text: '做完了', action: () => board.finish(item) }, ...isDated(item) ? [] : [{ text: '明天再说', action: () => board.postpone(item) }], { text: '不用管了', action: () => board.drop(item) }, line, { text: '查看 prompt', action: () => { board.go(item.id); board.hand(item); } }];
+  const words = [{ text: '做完了', action: () => board.finish(item) }, { text: '以后再说', action: () => { board.go(item.id); board.pick(); } }, { text: '不用管了', action: () => board.drop(item) }, line, { text: '查看 prompt', action: () => { board.go(item.id); board.hand(item); } }];
   (await Menu.new({ items: words })).popup();
 }
 function part(group) {

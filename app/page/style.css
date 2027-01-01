@@ -55,6 +55,17 @@ h2 { font-size: 13px; line-height: 21px; font-weight: 600; }
 .from div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .prompt .words { position: absolute; inset: 24px 24px 48px; padding-bottom: 12px; line-height: 22px; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; cursor: text; }
 .prompt .words div { margin-bottom: 10px; white-space: pre-wrap; }
+.days .head { position: absolute; inset: 16px 16px auto 24px; height: 28px; display: flex; align-items: center; }
+.days h2 { flex: 1; font-size: 15px; }
+.days .icon:disabled { opacity: .3; pointer-events: none; }
+.days .grid { position: absolute; inset: 48px 16px auto; display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; }
+.days .grid span { font-size: 11px; line-height: 20px; color: var(--soft); }
+.days .grid button { position: relative; width: 36px; height: 32px; border-radius: 8px; font-variant-numeric: tabular-nums; }
+.days .grid button:enabled:hover { background: var(--hover); }
+.days .grid button:enabled:active { background: var(--press); }
+.days .grid button:disabled { opacity: .3; }
+.days .grid [aria-pressed="true"] { background: var(--pick); font-weight: 600; }
+.days .grid .due { color: var(--pressing); font-weight: 600; }
 .turn, .hand { position: absolute; right: 12px; bottom: 12px; min-width: 64px; height: 32px; padding: 0 12px; border-radius: 8px; font-size: 12px; font-weight: 500; color: var(--soft); background: var(--card); }
 .hand { right: 76px; padding: 0 8px; }
 :is(.turn, .hand):hover { color: var(--label); background: linear-gradient(var(--hover) 0 0) var(--card); }

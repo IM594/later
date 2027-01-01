@@ -40,6 +40,15 @@ board.reopen(item('urgent')); expect('reopened', board.ready.length === 3 && boa
 
 board.postpone(item('urgent')); expect('postponed', item('urgent').from === soon && !ids(board.ready).includes('urgent'));
 undo(); expect('postponing undone', !item('urgent').from && board.chosen === 'urgent' && saved.at(-1).includes('"from":null'));
+later(); board.story(); board.pick(); expect('asks for a day', board.isPicking && board.isTurned && !board.showsStory && board.back() && !board.isTurned);
+board.pick(); board.turn(1); expect('going on puts the days away', !board.isPicking); board.turn(-1);
+{ const far = new Date(); far.setDate(far.getDate() + 30); const chosen = plain(far);
+  board.pick(); board.postpone(item('urgent'), chosen); expect('put off until the chosen day', item('urgent').from === chosen && !board.isPicking && board.chosen === 'plain' && board.notice.words === `${board.when(item('urgent'))}`); later();
+  board.go('urgent'); board.postpone(item('urgent')); expect('and moved to another', item('urgent').from === soon); later();
+  undo(); expect('which is taken back to the chosen day', item('urgent').from === chosen); board.postpone(item('urgent')); undo(); later(); board.store.items.find(one => one.id === 'urgent').from = undefined; board.go('urgent');
+  board.postpone(item('quiet'), chosen); expect('a question with a day is asked again on it', same(saved.at(-1), JSON.stringify({ items: { quiet: { from: chosen, quiet: null } } })) && !board.quiet.length && ids(board.dated).includes('quiet'));
+  undo(); expect('and is quiet again when taken back', item('quiet').quiet && !item('quiet').from); later();
+  board.postpone(item('waits'), chosen); expect('a day takes the place of a condition', !item('waits').trigger && ids(board.dated).includes('waits')); undo(); expect('which comes back too', item('waits').trigger === 'release'); later(); board.go('urgent'); }
 board.drop(item('urgent')); expect('dropped', same(ids(board.dropped), ['urgent']) && saved.at(-1) === '{"reject":["urgent"]}');
 undo(); expect('taken back', !board.dropped.length && board.chosen === 'urgent' && saved.at(-1) === '{"rescue":["urgent"]}');
 
