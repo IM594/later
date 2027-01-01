@@ -11,7 +11,7 @@ impl Engine for Doubao {
             key: "doubao",
             name: "豆包",
             command: "doubao",
-            models: ["person-deepseek-v4-1-flash-261017@medium", "person-qwen4-max@low", "person-deepseek-v4-1-flash-261017@low"],
+            models: ["person-deepseek-v4-1-flash-261017@medium", "person-kimi-k3-2-flash@high", "person-deepseek-v4-1-flash-261017@low"],
         }
     }
     fn choices(&self, later: &Later) -> Result<Vec<(String, String)>> {
